@@ -117,11 +117,11 @@ constexpr uint32_t BRIGHTNESS_PREVIEW_HOLD_MS = 400;
 
 constexpr uint8_t SYSEX_MFR_ID = 0x7D;   // reserved for non-commercial/educational use
 constexpr uint8_t SYSEX_DEVICE_ID = 0x4D; // 'M'
-constexpr uint8_t PROTOCOL_VERSION = 12; // 2: 45-byte routes with port masks, GET_STATUS. 3: clock settings, LEARN. 4: 53-byte routes with feature fields, feature blocks. 5: presets. 6: Round Robin Priority order block. 7: Round Robin Velocity. 8: Bluetooth slots and device names. 9: module updates, FW_BEGIN takes a target byte. 10: Bluetooth radio switch. 11: read and write another slot's saved image. 12: preset names and the bundle name
+constexpr uint8_t PROTOCOL_VERSION = 13; // 2: 45-byte routes with port masks, GET_STATUS. 3: clock settings, LEARN. 4: 53-byte routes with feature fields, feature blocks. 5: presets. 6: Round Robin Priority order block. 7: Round Robin Velocity. 8: Bluetooth slots and device names. 9: module updates, FW_BEGIN takes a target byte. 10: Bluetooth radio switch. 11: read and write another slot's saved image. 12: preset names and the bundle name. 13: cable tester
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 8;
+constexpr uint8_t FW_VERSION_MINOR = 13;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -181,6 +181,9 @@ enum SysexCmd : uint8_t {
   CMD_GET_PRESET_NAMES = 0x44, // 2.8: payload page 0-4. Four names to a page, answered with CMD_PRESET_NAMES
   CMD_PRESET_NAMES = 0x45, // page, then four names of 24 ASCII characters each, zero-padded. Names 0-15 are the presets, 16 is the bundle
   CMD_SET_PRESET_NAMES = 0x46, // 2.8: payload page, then the page's four names. Acknowledged once the names file is written
+  CMD_TESTER = 0x47, // 2.9: payload action (0 stop, 1 start, 2 ping, 3 start if off), for a ping its number and Patchling's USB level. A ping answers TESTER_DATA
+  CMD_TESTER_DATA = 0x48, // ping number, light (0 off, 1 green, 2 yellow, 3 red), flags (bit 0 a cable was found, bit 1 no cable at the start), sample count, samples 0-100
+  CMD_TESTER_FRAME = 0x49, // the test signal on TRS/DIN: F0 7D 4D 49 number F7, never answered
 #ifdef FW_DIAG
   CMD_DIAG_STACK_DIVE = 0x7C, // test builds only: really uses the stack, payload the number of frames (64 bytes each)
 #endif
@@ -376,6 +379,10 @@ uint8_t pendingCount[PORT_COUNT] = {0};
 
 SysexState dinSysex;
 SysexState usbSysex;
+bool testerOn = false; // the cable tester owns the TRS/DIN jacks, see Cable tester. RAM only, a power cycle ends it
+uint32_t testerDrainUntilMs = 0; // after the tester stops, TRS/DIN input still in flight is dropped until then
+void serviceTester();
+void serviceTesterLeds();
 UsbOutSysexAccum usbOutFrom[SOURCE_COUNT];  // per source, so two SysEx streams never mix
 UsbOutSysexAccum linkOutFrom[SOURCE_COUNT];
 
@@ -1729,6 +1736,7 @@ void flashAllLedsCount(uint8_t count) {
 }
 
 void serviceLeds() {
+  if (testerOn) { serviceTesterLeds(); return; }
   if (ledFlashLeft) {
     if ((int32_t)(millis() - ledFlashAtMs) < 0) return;
     ledFlashLit = !ledFlashLit;
@@ -1974,6 +1982,7 @@ void trsSend(const uint8_t *bytes, uint8_t len) {
 }
 
 void pumpTrsOut() {
+  if (testerOn) { trsRtTail = trsRtHead; trsTail = trsHead; return; } // the tester owns TRS/DIN out
   while (Serial1.availableForWrite() > 0) {
     if (trsRtTail != trsRtHead) {
       Serial1.write(trsRealtime[trsRtTail]);
@@ -6107,6 +6116,236 @@ void feedSysexByte(uint8_t inputDevice, SysexState &s, uint8_t b) {
 }
 
 // ============================================================================================
+// Cable tester (2.9, protocol 13). Patchling's Tester box. While it is on the TRS/DIN jacks belong to it: the
+// unit sends a steady stream of 6-byte frames (F0 7D 4D 49 number F7) out of TRS/DIN, a cable carries them back
+// in, and every 10 ms the share that arrived whole becomes one sample, 100 for all of it. Nothing that arrives on
+// TRS/DIN is routed and nothing routed goes out of TRS/DIN. Patchling pings over USB every 20 ms, each ping
+// answers with the samples since the last one, and Patchling judges USB from how the answers come back.
+// The light: green, yellow for a short glitch (a broken byte or under 50 ms lost), red for 50 ms or more lost on
+// TRS/DIN, a ping that has not come for 300 ms, or Patchling saying USB is red. A yellow holds for 2 seconds. A red stays until the test starts over.
+// No frame in the first 300 ms flags no cable, and the first frame after that starts the test over. A cable
+// found once and then lost is a red, never the no-cable flag again. The first 250 ms after a cable is found
+// count nothing against it. Stopped by Patchling (its box closed, or Patchling connecting fresh) or a power cycle. Frames are always
+// written whole, so a stop never leaves half a message on the wire.
+// ============================================================================================
+constexpr uint32_t TESTER_BUCKET_US = 10000;
+constexpr uint8_t TESTER_FRAME_BYTES = 6;
+constexpr uint8_t TESTER_RED_FRAMES = 26;        // 50 ms of frames at 31250 baud, 1.92 ms each
+constexpr uint16_t TESTER_SILENT_RED_BYTES = TESTER_RED_FRAMES * TESTER_FRAME_BYTES; // sent with nothing back
+constexpr uint32_t TESTER_CABLE_CHECK_MS = 300;
+constexpr uint32_t TESTER_HOLD_MS = 2000;
+constexpr uint32_t TESTER_USB_LOST_MS = 300;
+constexpr uint32_t TESTER_DRAIN_MS = 30;
+constexpr uint32_t TESTER_SETTLE_MS = 250;
+constexpr uint8_t TESTER_SAMPLE_RING = 64;
+constexpr uint8_t TESTER_SAMPLES_PER_REPLY = 40;
+enum : uint8_t { TESTER_LIGHT_OFF = 0, TESTER_LIGHT_GREEN = 1, TESTER_LIGHT_YELLOW = 2, TESTER_LIGHT_RED = 3 };
+
+uint32_t testerStartMs = 0;
+bool testerCableSeen = false;
+bool testerNoCable = false;     // nothing came back in the first 300 ms, Patchling asks for a cable and Restart
+uint8_t testerTxSeq = 0;
+uint8_t testerTxPos = TESTER_FRAME_BYTES; // TESTER_FRAME_BYTES: no frame being written
+uint8_t testerRxPos = 0;        // bytes of the frame being received so far
+uint8_t testerRxSeq = 0;        // the last whole frame's number
+uint8_t testerRxNum = 0;        // the number of the frame being received
+bool testerRxHaveSeq = false;   // the last whole frame's number is known
+uint16_t testerSentSinceGood = 0; // bytes written since the last whole frame came back
+uint32_t testerBucketUs = 0;
+uint16_t testerBucketGood = 0;  // bytes in whole frames this bucket
+uint16_t testerBucketLost = 0;  // broken bytes and the bytes of missing frames this bucket
+uint8_t testerSamples[TESTER_SAMPLE_RING];
+uint8_t testerSampleHead = 0, testerSampleCount = 0;
+uint32_t testerYellowUntilMs = 0;
+bool testerRedLatched = false; // a red is a bad cable, it stays until the test starts over
+uint32_t testerLastPingMs = 0;
+uint32_t testerSettleUntilMs = 0; // a plug going in rattles, nothing counts against the cable until then
+bool testerRestarted = false;     // started over since the last ping, Patchling clears its graphs
+
+bool testerSettling() { return (int32_t)(testerSettleUntilMs - millis()) > 0; }
+void testerYellow() { if (!testerSettling()) testerYellowUntilMs = millis() + TESTER_HOLD_MS; }
+void testerRed() { if (!testerSettling()) testerRedLatched = true; }
+
+void testerReset() {
+  testerRestarted = true;
+  testerStartMs = millis();
+  testerLastPingMs = testerStartMs;
+  testerCableSeen = false;
+  testerNoCable = false;
+  testerRxPos = 0;
+  testerRxHaveSeq = false;
+  testerSentSinceGood = 0;
+  testerBucketUs = micros();
+  testerBucketGood = testerBucketLost = 0;
+  testerSampleHead = testerSampleCount = 0;
+  testerYellowUntilMs = testerStartMs;
+  testerSettleUntilMs = testerStartMs + TESTER_SETTLE_MS; // a red Patchling sent before it heard of the restart counts for nothing
+  testerRedLatched = false;
+}
+
+void testerStart() {
+  if (!testerOn) {
+    while (Serial1.available() > 0) Serial1.read();
+    dinSysex.phase = SysexState::IDLE;
+    dinParser.runningStatus = 0;
+    dinParser.have = 0;
+    testerTxPos = TESTER_FRAME_BYTES;
+  }
+  testerOn = true;
+  testerReset();
+}
+
+void testerStop() {
+  if (!testerOn) return;
+  testerOn = false;
+  if (testerTxPos > 0 && testerTxPos < TESTER_FRAME_BYTES) { // never half a message on the wire
+    while (testerTxPos < 4) { const uint8_t head[4] = {0xF0, SYSEX_MFR_ID, SYSEX_DEVICE_ID, CMD_TESTER_FRAME}; Serial1.write(head[testerTxPos++]); }
+    if (testerTxPos == 4) { Serial1.write(testerTxSeq); ++testerTxPos; }
+    Serial1.write(0xF7);
+    testerTxSeq = (testerTxSeq + 1) & 0x7F;
+    testerTxPos = TESTER_FRAME_BYTES;
+  }
+  testerDrainUntilMs = millis() + TESTER_DRAIN_MS;
+  ledOut.currentLevel = ledUsb.currentLevel = ledIn.currentLevel = 0;
+  ledOut.phase = ledUsb.phase = ledIn.phase = LED_OFF;
+  setAllLedLevels(0, 0, 0);
+}
+
+// One whole frame came back. A gap in the numbers is frames lost on the way. The first frame after the
+// no-cable message starts the test over by itself.
+void testerFrameIn(uint8_t seq) {
+  if (testerNoCable) testerReset();
+  if (!testerCableSeen) testerSettleUntilMs = millis() + TESTER_SETTLE_MS;
+  if (testerRxHaveSeq) {
+    const uint8_t missed = (uint8_t)((seq - testerRxSeq - 1) & 0x7F);
+    if (missed) {
+      testerBucketLost += (uint16_t)missed * TESTER_FRAME_BYTES;
+      if (testerCableSeen) { if (missed >= TESTER_RED_FRAMES) testerRed(); else testerYellow(); }
+    }
+  }
+  testerRxSeq = seq;
+  testerRxHaveSeq = true;
+  testerBucketGood += TESTER_FRAME_BYTES;
+  testerSentSinceGood = 0;
+  testerCableSeen = true;
+}
+
+void testerBrokenBytes(uint8_t count) {
+  testerBucketLost += count;
+  testerRxHaveSeq = false; // the frame count picks up again from the next whole frame
+  if (testerCableSeen) testerYellow();
+}
+
+void testerByteIn(uint8_t b) {
+  static const uint8_t head[4] = {0xF0, SYSEX_MFR_ID, SYSEX_DEVICE_ID, CMD_TESTER_FRAME};
+  if (testerRxPos < 4) {
+    if (b == head[testerRxPos]) { ++testerRxPos; return; }
+  } else if (testerRxPos == 4) {
+    if (b < 0x80) { testerRxNum = b; ++testerRxPos; return; }
+  } else if (b == 0xF7) {
+    testerRxPos = 0;
+    testerFrameIn(testerRxNum);
+    return;
+  }
+  // Not the byte a frame has here: what came so far is broken, and a fresh F0 starts the next frame.
+  testerBrokenBytes(testerRxPos + (b == 0xF0 ? 0 : 1));
+  testerRxPos = b == 0xF0 ? 1 : 0;
+}
+
+void testerCloseBucket() {
+  uint8_t sample;
+  if (testerSentSinceGood >= TESTER_SILENT_RED_BYTES) sample = 0; // the signal is gone
+  else if (testerBucketGood + testerBucketLost == 0) sample = testerSampleCount ? testerSamples[(testerSampleHead + TESTER_SAMPLE_RING - 1) % TESTER_SAMPLE_RING] : 0;
+  else sample = (uint8_t)((uint32_t)testerBucketGood * 100 / (testerBucketGood + testerBucketLost));
+  testerSamples[testerSampleHead] = sample;
+  testerSampleHead = (testerSampleHead + 1) % TESTER_SAMPLE_RING;
+  if (testerSampleCount < TESTER_SAMPLE_RING) ++testerSampleCount; // a full ring drops the oldest
+  testerBucketGood = testerBucketLost = 0;
+}
+
+void serviceTester() {
+  // Out: frames back to back, as fast as TRS/DIN carries them. availableForWrite() only says 1 or 0 on this
+  // core, so it is one byte at a time, and testerStop() finishes a frame it stops in.
+  while (Serial1.availableForWrite() > 0) {
+    if (testerTxPos >= TESTER_FRAME_BYTES) testerTxPos = 0;
+    uint8_t b;
+    switch (testerTxPos) {
+      case 0: b = 0xF0; break;
+      case 1: b = SYSEX_MFR_ID; break;
+      case 2: b = SYSEX_DEVICE_ID; break;
+      case 3: b = CMD_TESTER_FRAME; break;
+      case 4: b = testerTxSeq; break;
+      default: b = 0xF7; testerTxSeq = (testerTxSeq + 1) & 0x7F; break;
+    }
+    Serial1.write(b);
+    ++testerTxPos;
+    if (testerSentSinceGood < 0xFFFF) ++testerSentSinceGood;
+  }
+
+  // In.
+  uint8_t budget = 96;
+  while (budget-- && Serial1.available() > 0) testerByteIn((uint8_t)Serial1.read());
+
+  const uint32_t nowMs = millis();
+  if (!testerCableSeen && !testerNoCable && nowMs - testerStartMs >= TESTER_CABLE_CHECK_MS) testerNoCable = true;
+  if (testerCableSeen && testerSentSinceGood >= TESTER_SILENT_RED_BYTES) testerRed();
+  if (testerCableSeen && nowMs - testerLastPingMs >= TESTER_USB_LOST_MS) testerRed();
+
+  uint8_t closes = 0;
+  while ((uint32_t)(micros() - testerBucketUs) >= TESTER_BUCKET_US && closes++ < 8) {
+    testerBucketUs += TESTER_BUCKET_US;
+    testerCloseBucket();
+  }
+  if ((uint32_t)(micros() - testerBucketUs) >= TESTER_BUCKET_US) testerBucketUs = micros(); // a long stall, start fresh
+}
+
+uint8_t testerLight() {
+  if (!testerCableSeen) return TESTER_LIGHT_OFF;
+  const uint32_t nowMs = millis();
+  if (testerRedLatched) return TESTER_LIGHT_RED;
+  if ((int32_t)(testerYellowUntilMs - nowMs) > 0) return TESTER_LIGHT_YELLOW;
+  return TESTER_LIGHT_GREEN;
+}
+
+// The unit's lights show the same light as Patchling's box: red is the OUT light, green USB, yellow IN.
+void serviceTesterLeds() {
+  const uint8_t light = testerLight();
+  setAllLedLevels(light == TESTER_LIGHT_RED ? ledOut.maxLevel : 0, light == TESTER_LIGHT_GREEN ? ledUsb.maxLevel : 0,
+                  light == TESTER_LIGHT_YELLOW ? ledIn.maxLevel : 0);
+}
+
+void testerCommand(uint8_t sourcePort, const uint8_t *payload, uint8_t payloadLen) {
+  if (payloadLen < 1) return;
+  if (payload[0] == 0) { testerStop(); return; }
+  if (payload[0] == 1) { testerStart(); return; }
+  if (payload[0] == 3) { // Patchling reconnecting with its box open. Not a start over to Patchling, it keeps its graphs and its red
+    if (!testerOn) { testerStart(); testerRestarted = false; }
+    return;
+  }
+  if (payload[0] != 2 || !testerOn) return;
+  testerLastPingMs = millis();
+  const uint8_t usbLevel = payloadLen >= 3 ? payload[2] : TESTER_LIGHT_GREEN;
+  if (testerCableSeen) {
+    if (usbLevel == TESTER_LIGHT_RED) testerRed();
+    else if (usbLevel == TESTER_LIGHT_YELLOW) testerYellow();
+  }
+  beginReply(CMD_TESTER_DATA);
+  appendReply(payloadLen >= 2 ? (payload[1] & 0x7F) : 0);
+  appendReply(testerLight());
+  appendReply((testerCableSeen ? 1 : 0) | (testerNoCable ? 2 : 0) | (testerRestarted ? 4 : 0));
+  testerRestarted = false;
+  const uint8_t n = testerSampleCount < TESTER_SAMPLES_PER_REPLY ? testerSampleCount : TESTER_SAMPLES_PER_REPLY;
+  appendReply(n);
+  uint8_t idx = (testerSampleHead + TESTER_SAMPLE_RING - testerSampleCount) % TESTER_SAMPLE_RING;
+  for (uint8_t i = 0; i < n; ++i) {
+    appendReply(testerSamples[idx]);
+    idx = (idx + 1) % TESTER_SAMPLE_RING;
+  }
+  testerSampleCount -= n;
+  sendReply(sourcePort);
+}
+
+// ============================================================================================
 // SysEx command handling
 // ============================================================================================
 void beginReply(uint8_t cmd) {
@@ -6326,6 +6565,10 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
 
     case CMD_CLEAR_PLOCKS:
       plockClearAll();
+      break;
+
+    case CMD_TESTER:
+      testerCommand(sourcePort, payload, payloadLen);
       break;
 
     case CMD_PLAY_NOTE: {
@@ -6891,6 +7134,11 @@ void processDinByte(uint8_t b) {
 }
 
 void pumpDinIn() {
+  if (testerOn) return; // serviceTester reads it
+  if ((int32_t)(millis() - testerDrainUntilMs) < 0) { // the tester's last frames, never routed
+    while (Serial1.available() > 0) Serial1.read();
+    return;
+  }
   uint8_t budget = INPUT_BUDGET;
   if (!outputsHaveRoom()) return;
   while (budget-- && Serial1.available() > 0) {
@@ -7971,6 +8219,11 @@ void serviceButton() {
   if (reading == stableButtonState) return;
 
   stableButtonState = reading;
+  // In the cable tester the button is Restart and nothing else, its own press and release never reach the
+  // Button Action. testerButtonHeld also keeps a press that began in the tester from acting after it ends.
+  static bool testerButtonHeld = false;
+  if (stableButtonState == LOW && testerOn) { testerButtonHeld = true; testerReset(); return; }
+  if (stableButtonState != LOW && testerButtonHeld) { testerButtonHeld = false; return; }
   if (stableButtonState == LOW) onButtonPress();
   else onButtonRelease();
 }
@@ -8058,6 +8311,7 @@ void loop() {
   pumpUsbIn();
   CRUMB(72);
   pumpDinIn();
+  if (testerOn) serviceTester();
   CRUMB(73);
   pumpHostIn();
   pumpS3In();

@@ -5,6 +5,7 @@ import { imageToPreset, presetToImage } from './slotImage.js';
 import { makeZip, readZip } from './zip.js';
 import { attachDragReorder } from './dragReorder.js';
 import { parseHostReport, hostReportSummary, hostReportText } from './hostReport.js';
+import { setupTester } from './tester.js';
 
 // ============================================================================================
 // Icons
@@ -3965,4 +3966,5 @@ state.presets = offlinePresets();
 if (bank.xml[bank.active]) showBankSlot(bank.active); // the preset that was open when this page was last used
 renderGlobalCard();
 renderRoutes();
+setupTester(device);
 device.init();
