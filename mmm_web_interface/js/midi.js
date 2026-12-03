@@ -44,6 +44,8 @@ export const CMD = {
   GET_PRESET_NAMES: 0x44,
   PRESET_NAMES: 0x45,
   SET_PRESET_NAMES: 0x46,
+  TESTER: 0x47,
+  TESTER_DATA: 0x48,
   COMMIT: 0x31,
   FACTORY_RESET: 0x32,
   FW_BEGIN: 0x40,
@@ -646,6 +648,10 @@ export class DeviceLink extends EventTarget {
     if (data[0] !== 0xF0 || data[1] !== MFR_ID || data[2] !== DEVICE_ID) return;
     const cmd = data[3];
     const payload = Array.from(data.slice(4, data.length - 1)); // strip F0 7D 4D cmd ... F7
+    if (cmd === CMD.TESTER_DATA) { // the cable tester's answers to its pings, never a reply someone waits for
+      this.emit('tester', { seq: payload[0], light: payload[1], flags: payload[2], samples: payload.slice(4, 4 + payload[3]), timeStamp: e.timeStamp });
+      return;
+    }
     if (this._pending && (this._pending.matchCmd === cmd || (this._pending.matchCmd === CMD.ACK && cmd === CMD.ACK))) {
       const p = this._pending;
       this._pending = null;
@@ -736,6 +742,13 @@ export class DeviceLink extends EventTarget {
   playNote(on, note, velocity = 100) {
     if (!this.connected) return;
     this._sendRaw(CMD.PLAY_NOTE, [on ? 1 : 0, note & 0x7F, velocity & 0x7F]);
+  }
+
+  /** Protocol 13: the cable tester. action 0 stop, 1 start (or restart), 2 ping, 3 start only if not already on. A ping answers TESTER_DATA, see the 'tester' event. */
+  tester(action, seq = 0, usbLight = 1) {
+    if (!this.connected || this.protocolVersion < 13) return false;
+    try { this._sendRaw(CMD.TESTER, action === 2 ? [2, seq & 0x7F, usbLight & 0x7F] : [action]); } catch { return false; }
+    return true;
   }
 
   /** Firmware 1.59: forgets every Per-Note Parameter Lock. No reply. */

@@ -8,6 +8,7 @@ IDENTITY_REPLY's `protocolVersion` says which version a board speaks:
 - **4:** Host Edition test builds from 1.6. 53-byte routes with feature fields, and feature blocks.
 - **5-7:** presets, Round Robin Priority, Round Robin Velocity.
 - **8:** firmware 2.2. The Bluetooth module, the host slots it shares with USB Host, and device names. Saved routes are unchanged, bits 14 and 15 of a route's port masks are new ports.
+- **13:** firmware 2.13. The cable tester, see Cable tester.
 
 Patchling picks the route size from it, so it talks to both.
 
@@ -87,6 +88,9 @@ The route struct is 41 bytes → five groups of 7 + one group of 6 → packed to
 | 0x44   | GET_PRESET_NAMES      | host→dev  | page (0-4). Four names to a page. Protocol 12 |
 | 0x45   | PRESET_NAMES          | dev→host  | page, then four names of 24 bytes each, printable ASCII, zero-padded. Names 0-15 are the preset slots, 16 is the bundle, 17-19 are never used |
 | 0x46   | SET_PRESET_NAMES      | host→dev  | page, then the page's four names (96 bytes). The unit writes its names file and then ACKs, extra is the page. ERR_BAD_INDEX past page 4, ERR_BAD_DATA for a short page or a byte that is not printable ASCII or zero, ERR_FULL with no filesystem or while the last write is still being made. Protocol 12 |
+| 0x47   | TESTER                | host→dev  | action (0 stop, 1 start or restart, 2 ping, 3 start only if off, sent when Patchling reconnects with its box open), a ping adds its number (0-127) and Patchling's USB light (1 green, 2 yellow, 3 red). Only a ping answers, with TESTER_DATA. Protocol 13 |
+| 0x48   | TESTER_DATA           | dev→host  | the ping's number, light (0 off, 1 green, 2 yellow, 3 red), flags (bit 0 a cable was found, bit 1 nothing came back in the first 300 ms, bit 2 the test started over since the last ping), sample count (up to 40), the samples 0-100 oldest first. Protocol 13 |
+| 0x49   | TESTER_FRAME          | on TRS/DIN | the test signal, number (0-127). Never answered |
 | 0x43   | PUT_PRESET_IMAGE      | host→dev  | slot, step. Step 0 begins with the image's size(2). Step 1 sends offset(2) and pack7 of up to 64 bytes. Step 2 ends. Every step ACKs, a data step's checksum is the checksum7 of its bytes and its extra the next offset. Protocol 11 |
 | 0x40   | FW_BEGIN              | host→dev  | size(3) + md5 (32 lowercase hex ASCII characters) + optional target (1: the USB host module, 2: the Bluetooth module, 0 or absent: this unit). Firmware 1.2+, target protocol 9 |
 | 0x41   | FW_DATA               | host→dev  | index(2) + pack7(up to 128 firmware bytes → up to 147 bytes). Firmware 1.2+ |
@@ -405,6 +409,25 @@ A slot is a copy of the saved settings image (the `FOX2` layout below) in the fl
 - Preset names (2.8, protocol 12): the names are in `/names.fw`, `FPNM` then 20 names of 24 bytes, not in the settings image, which has no room. Nothing on the unit reads them. Writing a page changes the RAM table at once and the file at the top of the next main loop pass, with the host paused like any flash write, and the ACK follows the file. A factory reset removes the file. Names for slots past Number of Preset Slots Total are kept.
 - Reading and writing another slot (2.7, protocol 11): GET_PRESET_IMAGE returns the slot's file, PUT_PRESET_IMAGE replaces it. Neither switches the unit. The file work runs at the top of the main loop like a slot change, one request at a time. The slot in use is never written this way, it is saved with COMMIT. An upload goes into `/upload.tmp` and replaces the slot's file in one step at its end step, so one that stops leaves the slot as it was, and one with nothing heard for 10 s is dropped. The end step checks the `FOX2` or `FOX1` magic and that all the bytes arrived. A data step sent twice with the same offset and length is acknowledged again without writing again. The image is up to 4,096 bytes, 64 per message. The host pauses its MIDI around each flash write like a save. Patchling's all-presets zip is built on these two commands and `js/slotImage.js`, which cuts an image into the same route and block bytes the other commands carry.
 - FACTORY_RESET deletes every slot file, `/device.fw` and `/slots.fw`. Holding the button while plugging in does nothing (2.1).
+
+## Cable tester (protocol 13, firmware 2.13)
+
+| Item | Value |
+|---|---|
+| Start | TESTER 1. Also restarts: samples, light and the cable check start over |
+| Stop | TESTER 0, or a power cycle. Patchling sends it when its Tester box closes and when it connects with the box closed |
+| TRS/DIN while on | owned by the tester. Input is never routed, routed output to TRS/DIN is dropped. Other ports route as usual |
+| Test signal | `F0 7D 4D 49 number F7` back to back out of TRS/DIN, whole frames only, number counts 0-127 |
+| Sample | every 10 ms, bytes in whole frames as 0-100 of whole plus broken plus missing. 0 once 156 bytes went out with no whole frame back |
+| Cable check | no whole frame in the first 300 ms sets flags bit 1. The first whole frame after that starts the test over and clears it. A cable lost after it was found is a red, never bit 1 again |
+| Button | the front button is Restart while the tester is on. Its press and release never reach the Button Action |
+| Settle | nothing counts against the cable for 250 ms after a start over and after the cable is found |
+| Yellow | a broken byte, or fewer than 26 frames (50 ms) missing |
+| Red | 26 or more frames missing, 156 bytes sent with none back, no ping for 300 ms, or a ping saying red |
+| Hold | a yellow lasts 2 s, then green. A red stays until the test starts over. Patchling keeps its own red only for a lost USB connection and sends red with every ping until the test starts over. It never sends the unit's own red back, and it ignores answers to pings sent before a Restart. Flags bit 2 clears Patchling's red, so the front button restarts both. Action 3 never sets bit 2. Off until a cable is found |
+| Unit lights | red the OUT LED, green the USB LED, yellow the IN LED |
+| Patchling | pings every 20 ms. An answer later than 60 ms, or none in 200 ms, is a yellow. No answer for 300 ms is a red |
+| After stop | TRS/DIN input is dropped for 30 ms so frames still in flight are never routed |
 
 ## Bluetooth slots (protocol 8, firmware 2.2)
 

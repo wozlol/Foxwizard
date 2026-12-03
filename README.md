@@ -23,6 +23,7 @@ hide it inside old gear for an easy USB upgrade.
   looper with overdub layers, Launchpad support, per-note parameter
   locks, and mappable Note/CC actions. See the manual.
 - One-click firmware updates from Patchling (firmware 1.2 and later).
+- Cable Tester in Patchling (firmware 2.13): plug a MIDI cable from out to in and watch live TRS/DIN and USB signal graphs. The unit's own lights show green, yellow for a glitch and red for a dropout. Protocol in `SYSEX_PROTOCOL.md`.
 - Configurable front button for on-the-fly panic, pitch bend, mod,
   octave, CC, or trigger note.
 - 3 adjustable-brightness indicator lights gently fade in and out, rather

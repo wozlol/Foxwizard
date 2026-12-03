@@ -1,9 +1,9 @@
 {
   "major": 2,
-  "minor": 8,
-  "bin": "foxwizard-firmware-2.8.bin",
-  "size": 241100,
-  "md5": "ade8d745afb7dd3526c372bb9d4260af",
+  "minor": 13,
+  "bin": "foxwizard-firmware-2.13.bin",
+  "size": 242916,
+  "md5": "28d14aea142aff749b4eade565c8a371",
   "host": {
     "version": 11,
     "bin": "foxwizard-host-11.bin",
@@ -14,6 +14,6 @@
     "version": 13,
     "bin": "foxwizard-bluetooth-13.bin",
     "size": 721952,
-    "md5": "fdc038cadbf98c20f67fb0ebb54e8f7a"
+    "md5": "40c7424183fc2851221c752137af1c86"
   }
 }

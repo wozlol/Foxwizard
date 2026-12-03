@@ -1186,3 +1186,56 @@ body.dragging-active { overflow: hidden; }
   .preset-slot { min-width: 0; padding: 8px 0; }
   .preset-name-input { grid-column: 1 / -1; width: 100%; max-width: none; min-width: 0; margin: 4px 0 0; box-sizing: border-box; }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Cable tester: the Tester pill left of the connection pill, and its box
+   --------------------------------------------------------------------------------------------- */
+.tester-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--box);
+  border: 1px solid var(--card-border);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.tester-pill:hover { transform: translateY(-1px); border-color: rgba(148, 163, 184, 0.3); }
+.tester-pill[hidden] { display: none; }
+.tester-card { max-width: 640px; }
+.tester-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.tester-head .dialog-title { margin: 0; }
+.tester-lights { display: flex; gap: 12px; margin: 0 auto; }
+.tester-light { width: 22px; height: 22px; border-radius: 50%; opacity: 0.18; transition: opacity 0.1s ease, box-shadow 0.1s ease; }
+.tester-light.red { background: var(--red); }
+.tester-light.green { background: var(--green); }
+.tester-light.yellow { background: #facc15; }
+.tester-light.on { opacity: 1; }
+.tester-light.red.on { box-shadow: 0 0 14px rgba(239, 68, 68, 0.9); }
+.tester-light.green.on { box-shadow: 0 0 14px rgba(34, 197, 94, 0.9); }
+.tester-light.yellow.on { box-shadow: 0 0 14px rgba(250, 204, 21, 0.9); }
+.tester-close {
+  appearance: none; background: transparent; border: 1px solid var(--card-border); color: var(--text-dim);
+  width: 36px; height: 36px; border-radius: 50%; font-size: 1.3rem; line-height: 1; cursor: pointer; flex: 0 0 auto;
+}
+.tester-close:hover { color: var(--text); border-color: rgba(148, 163, 184, 0.3); }
+.tester-graph-label { margin: 10px 0 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text-dim); }
+.tester-graph-wrap { position: relative; }
+.tester-graph { display: block; width: 100%; height: 110px; background: var(--box); border: 1px solid var(--box-border); border-radius: var(--radius-sm); }
+.tester-no-cable {
+  position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 0 16px; font-size: 0.88rem; color: #fde68a; background: rgba(16, 26, 48, 0.82); border-radius: var(--radius-sm);
+}
+.tester-no-cable[hidden] { display: none; }
+.tester-unplug { margin: 14px 0 0; font-size: 0.8rem; color: var(--text-dim); }
+.tester-unplug + .tester-unplug { margin-top: 4px; }
+@media (max-width: 500px) {
+  .tester-card { padding: 18px 16px; }
+  .tester-graph { height: 84px; }
+  .tester-lights { gap: 10px; }
+  .tester-light { width: 18px; height: 18px; }
+}

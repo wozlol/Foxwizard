@@ -1,7 +1,7 @@
 // FoxWizard Patchling — offline app shell cache.
 // CACHE_NAME carries the Patchling version, which is always the firmware version.
 // firmware/build_firmware.sh checks it.
-const CACHE_NAME = 'foxwizard-patchling-2.8';
+const CACHE_NAME = 'foxwizard-patchling-2.13';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const SHELL_FILES = [
   './js/zip.js',
   './js/dragReorder.js',
   './js/hostReport.js',
+  './js/tester.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

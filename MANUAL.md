@@ -431,6 +431,24 @@ The **Presets** button at the top of Patchling opens a window with two parts.
 - **All Presets, Download All**: saves every saved preset on the FoxWizard to one zip, one XML file per slot, named by slot number and preset name. The zip is named after the bundle and also holds `bundle.txt` with the bundle name. The FoxWizard does not switch presets while it reads them. The preset open now is taken from the screen. Needs firmware 2.7 and 2 or more preset slots.
 - **All Presets, Upload All**: reads a zip like that and writes each file into its slot. Patchling lists the slots it will replace and asks first. Each preset takes the name in its file, and Bundle Name comes from `bundle.txt` when the zip has one. Other slots stay as they are. If the zip needs more slots than the FoxWizard has, Patchling raises Preset Slots in the same step. A file name that starts with a number is the slot, files without a number take the lowest free slots in order.
 
+## Cable Tester
+
+The **Cable Tester** button, left of the connection badge in Patchling, checks your MIDI cables. It needs firmware 2.13.
+
+1. Connect a MIDI cable from the FoxWizard's MIDI out to its MIDI in, TRS to TRS or DIN to DIN.
+2. Click **Cable Tester**. A box opens with three lights and two running graphs, TRS/DIN on top and USB below.
+3. Wiggle the cables and plugs. A dip in a graph is signal that did not get through.
+
+| Light | Meaning |
+|---|---|
+| Green | No problems |
+| Yellow | A tiny bit of noise, such as a quick wiggle |
+| Red | A significant dropout |
+
+The FoxWizard's own lights show the same light. Yellow stays lit for 2 seconds. Red means a bad cable and stays lit until the test starts over. If no cable is found when the test starts, the box says so, and the test starts over by itself when the cable goes in. A cable that drops out after that is a red light. **Restart**, or the FoxWizard's button, clears the graphs and starts over. While the box is open the button does nothing else.
+
+The test checks the MIDI signal. Ground integrity is not tested. While the box is open the TRS and DIN jacks are used only for the test. Closing the box, or unplugging the FoxWizard, ends the test. Unplug the test cable when you are done, or a route from TRS/DIN in to TRS/DIN out sends every message back around again.
+
 ## Factory Reset
 
 Patchling's small Factory Reset button, at the bottom of the page while connected, asks once and then resets Mode, button action, brightness, features, all routes and all presets to factory defaults, and writes that to flash. On a Hella it also forgets every Bluetooth device, turns Bluetooth on and sets the left USB port to Host, so it is back to how it came. Holding the button while plugging in does nothing.
