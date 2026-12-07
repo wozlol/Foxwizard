@@ -71,6 +71,8 @@ The light is off until something happens. It fades blue with Bluetooth MIDI, fla
 
 Bluetooth restarts a moment after you let go. Right now the FoxWizard keeps up to 2 BLE Hosts connected, plus BLE Device, and the left USB port takes up to 2 USB devices.
 
+The Hella also has a blue light behind the left USB port. It flashes whenever the Hella has power. It is not the Bluetooth light next to the Bluetooth symbol, and its flashing has nothing to do with adding Bluetooth devices.
+
 ## Device slots and names
 
 USB Host devices, BLE Host devices and USB devices on the left USB port share the same 8 slots. The left USB port and Bluetooth devices take slot 8 first, then USB Host 5 to 7 when nothing is plugged into those.
@@ -509,4 +511,4 @@ The FoxWizard may not be getting enough power. A computer or a phone may not giv
 
 ## Technical documents
 
-You do not need any of this to use a FoxWizard. It is for people who want to build one or work on the firmware. The project is on GitHub at [github.com/wozlol/Foxwizard](https://github.com/wozlol/Foxwizard). It has the wiring, pins, flashing and recovery steps, the SysEx protocol, diagnostics and the MIDI 2.0 plan. It also covers the in-between versions that have only the USB Host side or only the Bluetooth side.
+You do not need any of this to use a FoxWizard. It is for people who want to build one or work on the firmware. The project is on GitHub at [github.com/wozlol/Foxwizard](https://github.com/wozlol/Foxwizard). It has the wiring, pins, flashing and recovery steps, the SysEx protocol, the preset file format, diagnostics and the MIDI 2.0 plan. It also covers the in-between versions that have only the USB Host side or only the Bluetooth side.

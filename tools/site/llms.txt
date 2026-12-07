@@ -1,0 +1,9 @@
+# woz.lol
+
+> woz.lol makes MIDI gear and tools, including the FoxWizard Mini MIDI Multitool.
+
+## FoxWizard
+
+- [FoxWizard Preset XML Format](https://woz.lol/fox/PRESET_XML.md): how to write a FoxWizard preset file for a user, with a complete example. Users load it in Patchling at https://woz.lol/fox/ under Presets, This Preset, Upload.
+- [FoxWizard Patchling llms.txt](https://woz.lol/fox/llms.txt)
+- [Product page](https://woz.lol/foxwizard/)

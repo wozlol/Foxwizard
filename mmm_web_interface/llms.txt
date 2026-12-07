@@ -1,0 +1,9 @@
+# FoxWizard Patchling
+
+> Patchling is the browser app that sets up the FoxWizard Mini MIDI Multitool, a MIDI router, arp, echo, stutter and looper box by woz.lol. A FoxWizard preset is a plain XML file that Patchling downloads and uploads. You can write one for a user without the app or the hardware.
+
+## Docs
+
+- [Preset XML Format](https://woz.lol/fox/PRESET_XML.md): the complete preset file format with a full example, every element, attribute, allowed value and default, and how the user loads the file.
+- [User Manual](https://github.com/wozlol/Foxwizard/blob/host-edition/MANUAL.md): what each feature does.
+- [Source](https://github.com/wozlol/Foxwizard): firmware and Patchling. The preset reader and writer is mmm_web_interface/js/presetXml.js.

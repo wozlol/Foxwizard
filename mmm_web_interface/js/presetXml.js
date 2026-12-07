@@ -31,7 +31,7 @@ function portsToString(mask) {
 function stringToPorts(text) {
   let mask = 0;
   for (const key of text.split(',').map((k) => k.trim().toLowerCase())) {
-    const port = PORTS.find((p) => p.key === key);
+    const port = PORTS.find((p) => p.key.toLowerCase() === key);
     if (port) mask |= 1 << port.bit;
   }
   return mask;
@@ -249,8 +249,9 @@ export function serializePreset(state) {
   const pl = state.plock || defaultPlock();
   lines.push(`  <parameterLock delay="${pl.delay ? DIVISIONS[pl.delay - 1] : 'none'}" glide="${!!pl.glide}"/>`);
   lines.push('  <launchpad>');
+  // Every button, Off ones too. A button missing from a file keeps its factory action when read.
   (state.lpActions || []).forEach((act, i) => {
-    if (act.type) lines.push(`    <button index="${i}"${actionAttrs(act)}/>`);
+    lines.push(`    <button index="${i}"${actionAttrs(act)}/>`);
   });
   lines.push('  </launchpad>');
   lines.push('</foxwizardPatchlingPreset>');
