@@ -72,3 +72,4 @@ Modules, pins and flashing are in [`Foxwizard Host Edition/README.md`](Foxwizard
 - Configurator (FoxWizard Patchling): [`mmm_web_interface/`](mmm_web_interface/)
 - Full manual: [`MANUAL.md`](MANUAL.md)
 - SysEx protocol: [`SYSEX_PROTOCOL.md`](SYSEX_PROTOCOL.md)
+- Preset file format, for writing presets by hand or with an AI assistant: [`mmm_web_interface/PRESET_XML.md`](mmm_web_interface/PRESET_XML.md)

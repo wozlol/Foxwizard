@@ -5,3 +5,6 @@
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# The preset format guide, read as text by browsers and AI assistants.
+AddType "text/markdown; charset=utf-8" .md
