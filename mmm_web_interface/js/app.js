@@ -921,8 +921,8 @@ const connectionLabel = document.getElementById('connectionLabel');
 let connectionState = 'disconnected';
 
 // Sidecar state, from GET_STATUS (firmware 1.4 and later), checked every 2 s while connected.
-// Customers buy a FoxWizard or a FoxWizard Host Edition, so anything they see says "Host" or
-// "Host Edition", never "sidecar".
+// Customers buy a FoxWizard or a Hella, so anything they see says "USB Host" or "the USB Host side",
+// never "sidecar" or "module".
 const SIDECAR_POLL_MS = 2000;
 let sidecarPresent = false;
 let sidecarHasTrs = true; // true once a TRS board is added on top of the bare sidecar module
@@ -1098,15 +1098,15 @@ bluetoothRow.addEventListener('click', async (e) => {
 
 function restartMessage(status) {
   switch (status.restartReason) {
-    case 2: return `Host Edition restarted to recover: USB Host ${status.restartPort} stopped accepting data`;
-    case 3: return 'Host Edition restarted to recover: USB data sequence error';
-    case 4: return 'Host Edition reset its USB ports after a device change';
-    case 5: return 'Host Edition restarted to recover: a USB device stalled';
-    default: return 'Host Edition restarted to recover: its USB host stopped responding';
+    case 2: return `USB Host side restarted to recover: USB Host ${status.restartPort} stopped accepting data`;
+    case 3: return 'USB Host side restarted to recover: USB data sequence error';
+    case 4: return 'USB Host side reset its USB ports after a device change';
+    case 5: return 'USB Host side restarted to recover: a USB device stalled';
+    default: return 'USB Host side restarted to recover: its USB host stopped responding';
   }
 }
 
-// 1.63: the Host Edition's own report of its last restart, null when the firmware can't give one.
+// 1.63: the USB Host side's own report of its last restart, null when the firmware can't give one.
 async function fetchHostReport() {
   const v = deviceVersion();
   if (!v || v.major < 1 || (v.major === 1 && v.minor < 63)) return null;
@@ -1120,13 +1120,13 @@ async function showHostReport() {
   const report = await fetchHostReport();
   const text = hostReportText(report, `${restartMessage(lastHostStatus)}.\n${versionLine()}`);
   const pre = text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  openDialog('Host Edition Report', `<pre class="host-report">${pre}</pre>`, [
+  openDialog('USB Host Side Report', `<pre class="host-report">${pre}</pre>`, [
     { label: 'Copy', kind: 'ghost', onClick: async () => { if (await copyText(text)) toast('Report copied', 'success'); } },
     { label: 'Close', kind: 'primary' }
   ]);
 }
 
-// Polls in a row that found no Host Edition. A host brain restarting is gone for a moment, so a
+// Polls in a row that found no USB Host side. A host brain restarting is gone for a moment, so a
 // couple of misses keep the ports showing instead of redrawing every route and back.
 let sidecarMisses = 0;
 
@@ -1178,7 +1178,7 @@ async function refreshSidecarStatus() {
     renderRoutes();
     renderClockRow();
     renderConnectionPill();
-    if (sidecarChanged) toast(sidecarPresent ? 'Host Edition ports connected' : 'Host Edition ports disconnected', sidecarPresent ? 'success' : 'error');
+    if (sidecarChanged) toast(sidecarPresent ? 'USB Host side connected' : 'USB Host side disconnected', sidecarPresent ? 'success' : 'error');
   } else if (portsChanged) {
     updatePortChipsLive();
   }
