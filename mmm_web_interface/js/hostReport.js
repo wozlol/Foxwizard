@@ -1,4 +1,4 @@
-// The Host Edition's report from its last recovery restart (firmware 1.63, host brain 3): what each
+// The USB Host side's report from its last recovery restart (firmware 1.63, host brain 3): what each
 // USB Host port was doing, and the last things that happened. Layout in foxwizard_link.h.
 
 const STAGES = ['', 'USB host driver', 'reading the main brain', 'reading DIN', 'reading USB devices',
@@ -88,10 +88,10 @@ export function hostReportSummary(r) {
 
 /** The whole report as plain text, to read or copy. */
 export function hostReportText(r, headline) {
-  if (!r) return 'No report from the Host Edition yet. It needs host brain firmware 3 or later.';
+  if (!r) return 'No report from the USB Host side yet. It needs USB Host side firmware 3 or later.';
   const lines = [headline, ''];
   lines.push(`Up ${secs(r.uptimeMs)} before restarting. The loop was ${STAGES[r.stage] || 'somewhere unknown'}.`);
-  lines.push(`Longest loop pass: ${r.maxLoopUs} µs. Packets dropped to stuck ports: ${r.stallDrops}. USB devices: ${r.devices}. Hub jacks: ${r.jacks || 'no hub'}. Recovery restarts: ${r.restarts}. Host brain firmware ${r.hostVersion}.`);
+  lines.push(`Longest loop pass: ${r.maxLoopUs} µs. Packets dropped to stuck ports: ${r.stallDrops}. USB devices: ${r.devices}. Hub jacks: ${r.jacks || 'no hub'}. Recovery restarts: ${r.restarts}. USB Host side firmware ${r.hostVersion}.`);
   lines.push('');
   for (const p of r.ports) {
     if (!p.vid && !p.pid && !p.sent && !p.received) { lines.push(`USB Host ${p.port}: empty`); continue; }

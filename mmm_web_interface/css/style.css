@@ -1144,7 +1144,7 @@ body.dragging-active { overflow: hidden; }
 .lp-buttons-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .lp-buttons-header .note-hint { margin: 0; }
 
-/* Host Edition Report dialog */
+/* USB Host Side Report dialog */
 .host-report {
   max-height: 60vh;
   overflow: auto;
