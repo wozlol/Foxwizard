@@ -1,4 +1,8 @@
 .DS_Store
 node_modules/
 *.log
-Mini_MIDI_Multitool/build/
+FoxWizard_Main/build/
+# Release files are kept here for publishing to woz.lol. The current ones are in Firmware/.
+mmm_web_interface/firmware/*.bin
+mmm_web_interface/firmware/*.uf2
+mmm_web_interface/firmware/test/

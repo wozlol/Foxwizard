@@ -8,12 +8,12 @@ How the FoxWizard gets to MIDI 2.0 without breaking MIDI 1.0 gear.
 
 | Step | Status |
 |---|---|
-| `ump.h`: UMP lengths, scaling, USB MIDI 1.0 to UMP and back, MIDI 2.0 to 1.0 translation (`Mini_MIDI_Multitool/tests/ump_test.cpp`) | Done, tested on a computer |
+| `ump.h`: UMP lengths, scaling, USB MIDI 1.0 to UMP and back, MIDI 2.0 to 1.0 translation (`FoxWizard_Main/tests/ump_test.cpp`) | Done, tested on a computer |
 | The link between the brains carries UMP, 6-byte frames, a message is 1 to 4 words (`foxwizard_link.h`, `tests/link_test.cpp`) | Done, on hardware since 1.99 (host brain 8) |
 | Each brain converts at its own edge, so everything inside stays MIDI 1.0 | Done |
 | A MIDI 2.0 message arriving over the link for a MIDI 1.0 port is translated down by the spec's scaling | Done in the library, nothing sends one yet |
 | Main brain USB device MIDI 2.0 class | Not started. Needs the vendored upstream TinyUSB, Adafruit 3.7.7 has no MIDI 2.0 classes |
-| Sidecar MIDI 2.0 host class for MIDI 2.0 devices | Not started. The sidecar's TinyUSB has `midi2_host`. Needs a MIDI 2.0 device to test |
+| USB host module MIDI 2.0 host class for MIDI 2.0 devices | Not started. The USB host module's TinyUSB has `midi2_host`. Needs a MIDI 2.0 device to test |
 | Internal events at 16-bit velocity and 32-bit controllers | Not started. Everything inside is MIDI 1.0 (7-bit), the looper slot is 12 bytes |
 | Groups in routes, per-port protocol display, MIDI-CI | Not started |
 
@@ -44,14 +44,14 @@ How the FoxWizard gets to MIDI 2.0 without breaking MIDI 1.0 gear.
 | Port | MIDI 2.0 path |
 |---|---|
 | USB device (to the computer) | USB MIDI 2.0 class: alt setting 0 is MIDI 1.0, alt setting 1 is native UMP. The host picks. |
-| USB host (sidecar hub ports) | USB MIDI 2.0 host class, the same two alt settings, per device. |
+| USB host (USB host module hub ports) | USB MIDI 2.0 host class, the same two alt settings, per device. |
 | TRS and DIN | MIDI 1.0 only. No MIDI 2.0 transport is defined for 5-pin or TRS. |
 | Link between the brains | A FoxWizard protocol, free to carry UMP. |
 
 ## Software already in hand
 
-- The sidecar's vendored TinyUSB (hathach/tinyusb 4c195b7) includes `midi2_host` and `midi2_device`, validated on RP2040.
-- The main brain uses Adafruit TinyUSB 3.7.7, which has no MIDI 2.0 classes. It would need the same vendored upstream copy the sidecar uses.
+- The USB host module's vendored TinyUSB (hathach/tinyusb 4c195b7) includes `midi2_host` and `midi2_device`, validated on RP2040.
+- The main brain uses Adafruit TinyUSB 3.7.7, which has no MIDI 2.0 classes. It would need the same vendored upstream copy the USB host module uses.
 
 ## Plan
 
@@ -66,7 +66,7 @@ How the FoxWizard gets to MIDI 2.0 without breaking MIDI 1.0 gear.
 ### 2. Link frames carry UMP
 
 - The 5-byte link frame becomes a UMP word plus port and group.
-- The sidecar stops converting to MIDI 1.0 for MIDI 2.0 devices.
+- The USB host module stops converting to MIDI 1.0 for MIDI 2.0 devices.
 
 ### 3. Per-port protocol
 
@@ -95,7 +95,7 @@ How the FoxWizard gets to MIDI 2.0 without breaking MIDI 1.0 gear.
 1. Internal events at full resolution, MIDI 1.0 everywhere still. Testable with today's gear. **Not started.**
 2. Vendored upstream TinyUSB on the main brain, MIDI 1.0 class only. Same behavior, new stack.
 3. USB MIDI 2.0 device class on the main brain.
-4. UMP over the link (**done**), and USB MIDI 2.0 host on the sidecar (not started).
+4. UMP over the link (**done**), and USB MIDI 2.0 host on the USB host module (not started).
 5. Groups on routes, in firmware and Patchling.
 6. MIDI-CI discovery and negotiation.
 

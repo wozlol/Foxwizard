@@ -1,7 +1,7 @@
 #pragma once
 
 // UMP, the Universal MIDI Packet of MIDI 2.0, and its translations to and from the USB MIDI 1.0 event packets the
-// FoxWizard uses today. Header only, no memory allocation, and the same file is in both brains (the sidecar keeps a copy
+// FoxWizard uses today. Header only, no memory allocation, and the same file is in both brains (the USB host module keeps a copy
 // beside its sketch, like foxwizard_link.h).
 //
 // What's here is the current spec: UMP Message Types and their lengths, the USB MIDI 1.0 packet to UMP conversion in

@@ -1,6 +1,6 @@
 # FoxWizard Patchling Preset XML Format
 
-This is the complete format of a FoxWizard preset file, the `.xml` file that Patchling (https://woz.lol/fox/) downloads and uploads. It is written for anyone, person or AI assistant, who wants to write a preset by hand. Everything here is taken from Patchling's own reader and writer (`mmm_web_interface/js/presetXml.js` in https://github.com/wozlol/Foxwizard). What each feature does musically is in the buyer manual: https://github.com/wozlol/Foxwizard/blob/host-edition/MANUAL.md
+This is the complete format of a FoxWizard preset file, the `.xml` file that Patchling (https://woz.lol/fox/) downloads and uploads. It is written for anyone, person or AI assistant, who wants to write a preset by hand. Everything here is taken from Patchling's own reader and writer (`mmm_web_interface/js/presetXml.js` in https://github.com/wozlol/Foxwizard). What each feature does musically is in the buyer manual: https://github.com/wozlol/Foxwizard/blob/main/MANUAL.md
 
 ## Loading A File
 

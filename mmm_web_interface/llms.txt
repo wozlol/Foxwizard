@@ -5,5 +5,5 @@
 ## Docs
 
 - [Preset XML Format](https://woz.lol/fox/PRESET_XML.md): the complete preset file format with a full example, every element, attribute, allowed value and default, and how the user loads the file.
-- [User Manual](https://github.com/wozlol/Foxwizard/blob/host-edition/MANUAL.md): what each feature does.
+- [User Manual](https://github.com/wozlol/Foxwizard/blob/main/MANUAL.md): what each feature does.
 - [Source](https://github.com/wozlol/Foxwizard): firmware and Patchling. The preset reader and writer is mmm_web_interface/js/presetXml.js.
