@@ -7,7 +7,7 @@
 # hand it also publishes foxwizard-host-N.uf2 (drag onto the RPI-RP2 drive) and foxwizard-bluetooth-N-full.bin
 # (the whole flash, written at address 0). Upload those to the same page as the main .uf2.
 #
-# ./build_firmware.sh                  live firmware, ../../Mini_MIDI_Multitool, into firmware/.
+# ./build_firmware.sh                  live firmware, ../../FoxWizard_Main, into firmware/.
 #                                      Upload the .uf2 to woz.lol/foxwizard-midi-multitool-firmware.
 # ./build_firmware.sh --test-channel   the same firmware as a test build into firmware/test/. Only
 #                                      Patchling served locally (serve.sh) or opened with ?test offers it.
@@ -23,11 +23,11 @@ FQBN=rp2040:rp2040:waveshare_rp2040_zero:usbstack=tinyusb,flash=2097152_1048576
 BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
 
-SKETCH=../../Mini_MIDI_Multitool
-SKETCH_NAME=Mini_MIDI_Multitool
-HOST_SKETCH="../../Foxwizard Host Edition/Foxwizard_Host_Edition_Sidecar"
+SKETCH=../../FoxWizard_Main
+SKETCH_NAME=FoxWizard_Main
+HOST_SKETCH="../../FoxWizard_USB_Host"
 HOST_FQBN=rp2040:rp2040:waveshare_rp2040_zero:usbstack=tinyusb_host,flash=2097152_1048576
-BT_SKETCH="../../Foxwizard Host Edition/Foxwizard_Bluetooth_Sidecar"
+BT_SKETCH="../../FoxWizard_Bluetooth"
 BT_FQBN=esp32:esp32:esp32s3:FlashSize=4M,PSRAM=disabled,CDCOnBoot=default,USBMode=default,PartitionScheme=default,CPUFreq=240,DebugLevel=none
 OUT=.
 PREFIX=foxwizard-firmware
@@ -99,8 +99,8 @@ build_module() {
 
 HOST_JSON=""; BT_JSON=""
 if [ -z "$TEST_MINOR" ]; then
-  build_module host "$HOST_FQBN" "$HOST_SKETCH" Foxwizard_Host_Edition_Sidecar HOST_FW_VERSION; HOST_JSON="$MODULE_JSON"
-  build_module bluetooth "$BT_FQBN" "$BT_SKETCH" Foxwizard_Bluetooth_Sidecar BT_FW_VERSION; BT_JSON="$MODULE_JSON"
+  build_module host "$HOST_FQBN" "$HOST_SKETCH" FoxWizard_USB_Host HOST_FW_VERSION; HOST_JSON="$MODULE_JSON"
+  build_module bluetooth "$BT_FQBN" "$BT_SKETCH" FoxWizard_Bluetooth BT_FW_VERSION; BT_JSON="$MODULE_JSON"
 fi
 
 # --test leaves the module entries as the last full run wrote them.

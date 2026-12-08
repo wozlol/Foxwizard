@@ -20,11 +20,11 @@
   Putting a module in upload mode: hold its BOOT button, plug in USB (or press RESET while holding BOOT), let go, upload. The USB port is a
   USB MIDI port while the module runs, so it has no serial port for the IDE to reset, and this is always how it is flashed by hand.
 
-  Foxwizard_Bluetooth_Sidecar.ino by woz.lol
+  FoxWizard_Bluetooth.ino by woz.lol
   FoxWizard Bluetooth module: an ESP32-S3 SuperMini or Waveshare Zero that gives the FoxWizard Bluetooth MIDI, in both roles, over
   one serial link to the main brain. It does no routing. Everything it hears goes to the main brain tagged with the port it came
   from, and everything the main brain sends comes back tagged with the port it goes to. Frame format and the slot rules are in
-  ../README.md.
+  ../HARDWARE.md.
 
   - BLE Device (link port 9): the FoxWizard shows up as a Bluetooth MIDI device to a phone or computer. Always advertising.
   - BLE Host (link ports 1 to MODULE_HANDLES, shared with USB): the FoxWizard connects to Bluetooth MIDI devices such as keyboards. The main brain

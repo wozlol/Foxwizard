@@ -8,13 +8,13 @@
   Putting the module in upload mode: hold its BOOT button, plug in USB, let go, and upload (or drag the .uf2 onto the RPI-RP2 drive).
 */
 /*
-  Foxwizard_Host_Edition_Sidecar.ino by woz.lol
-  FoxWizard Host Edition host brain: RP2040 native USB host for a 4-port hub, plus one DIN/TRS
+  FoxWizard_USB_Host.ino by woz.lol
+  FoxWizard USB host module (the host brain) in the Hella: RP2040 native USB host for a 4-port hub, plus one DIN/TRS
   MIDI IN and five DIN/TRS MIDI OUTs, all bridged to the FoxWizard main brain over one serial link.
 
   This brain does no routing. Everything it hears goes to the main brain tagged with the port it
   came from, and everything the main brain sends comes back tagged with the port it goes to. See
-  ../README.md for the link frame format and the buffering rules.
+  ../HARDWARE.md for the link frame format and the buffering rules.
 
   Wiring:
   - GP28 = link TX to main brain GP26
@@ -27,23 +27,23 @@
 
   Status lights: on while a USB MIDI device is mounted on that hub port, blink off briefly on traffic.
 
-  Diagnostic light, the RP2040-Zero's onboard RGB LED on GP16 (nothing is on GP16 on the sidecar
+  Diagnostic light, the RP2040-Zero's onboard RGB LED on GP16 (nothing is on GP16 on the module
   board). Off by default, no baseline color, same no-blink ethic as the main brain's own activity
-  lights (see ../Mini_MIDI_Multitool/Mini_MIDI_Multitool.ino):
-  - blue: fades up on any MIDI activity through the sidecar (either hub USB port, either DIN/TRS
+  lights (see ../FoxWizard_Main/FoxWizard_Main.ino):
+  - blue: fades up on any MIDI activity through the module (either hub USB port, either DIN/TRS
     direction) and fades back down when it stops, 1 s up and 1/2 s down, the same curve as the main
     brain's. Follows the main brain's own LED brightness knob.
   - white: the same fade, instead for a new USB device (MIDI or not) just being plugged in.
   - purple, instant, no fade: shown for two flashes right after a restart caused by a USB fault, see
-    Recovery in ../README.md. Nothing to show live, a fault reboots at once.
+    Recovery in ../HARDWARE.md. Nothing to show live, a fault reboots at once.
   - purple, blinking fast: nothing heard from the main brain for over 1 second (link wiring, ground,
-    or the main brain isn't running the Host Edition firmware). The one deliberate exception to the
+    or the main brain isn't running current FoxWizard_Main firmware). The one deliberate exception to the
     no-blink ethic, since it means there's nothing else to show.
 */
 
 #include <Arduino.h>
 #include "board_check.h" // stops the build with the Tools setting to change if one is wrong
-// TinyUSB is vendored in src/, with the RP2040 host fixes this sidecar needs, see
+// TinyUSB is vendored in src/, with the RP2040 host fixes this module needs, see
 // src/Adafruit_TinyUSB/VENDORED.md. It compiles the same on any machine, whatever TinyUSB is installed.
 #include "src/Adafruit_TinyUSB/Adafruit_TinyUSB.h"
 #include "src/Adafruit_TinyUSB/foxwizard_usb_fault.h"
@@ -68,7 +68,7 @@ constexpr uint8_t PIN_DIN_OUT4 = 8;
 constexpr uint8_t PIN_DIN_OUT5 = 9;
 constexpr uint8_t PIN_PORT_LED[4] = {10, 11, 12, 13};
 constexpr uint8_t PIN_STATUS_RGB = 16;
-constexpr uint8_t PIN_TRS_BOARD = 14; // floating (its internal pull-up): a bare sidecar module, USB
+constexpr uint8_t PIN_TRS_BOARD = 14; // floating (its internal pull-up): the bare module, USB
                                        // hub ports only, no TRS. Grounded: a board with TRS 2-6 added.
                                        // Tells the main brain whether TRS 2-6 physically exist.
 

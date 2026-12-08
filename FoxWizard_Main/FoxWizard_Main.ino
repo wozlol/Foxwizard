@@ -9,11 +9,11 @@
   RPI-RP2 drive).
 */
 /*
-  Mini_MIDI_Multitool.ino by woz.lol
-  FoxWizard Mini MIDI Multitool firmware, for every FoxWizard. On a Host Edition it also runs a serial
-  link to the host brain (../Foxwizard Host Edition/Foxwizard_Host_Edition_Sidecar), which adds a USB
+  FoxWizard_Main.ino by woz.lol
+  FoxWizard Mini MIDI Multitool firmware, for every FoxWizard. On the Hella it also runs a serial
+  link to the host brain (../FoxWizard_USB_Host), which adds a USB
   hub host, one more DIN/TRS MIDI IN, and five more DIN/TRS MIDI OUTs. Without one it runs the same.
-  See ../Foxwizard Host Edition/README.md.
+  See ../HARDWARE.md.
 
   Ports: TRS/DIN and USB Device on this board. With a sidecar attached, also USB Host 1-4 (one per
   hub port) and TRS 2-6 (TRS 2 is an input and an output, TRS 3-6 are outputs only).
@@ -1881,7 +1881,7 @@ uint8_t usbCinFor(uint8_t statusHi, uint8_t len) {
 }
 
 // ============================================================================================
-// Host link: 5-byte frames carrying one USB-MIDI packet plus a port number, see ../README.md.
+// Host link: 5-byte frames carrying one USB-MIDI packet plus a port number, see ../HARDWARE.md.
 // Realtime has its own queue so clock never waits behind SysEx. Nothing here ever waits on the
 // host brain: full queues drop, and the PIO FIFO is only written while it has room.
 // ============================================================================================

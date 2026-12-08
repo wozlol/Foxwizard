@@ -3,16 +3,16 @@
 IDENTITY_REPLY's `protocolVersion` says which version a board speaks:
 
 - **1:** firmware 1.0-1.3. 41-byte routes.
-- **2:** 45-byte routes with port masks, and GET_STATUS for the sidecar.
+- **2:** 45-byte routes with port masks, and GET_STATUS for the USB host module.
 - **3:** Global clock settings, LEARN, and the clock in STATUS_DATA.
-- **4:** Host Edition test builds from 1.6. 53-byte routes with feature fields, and feature blocks.
+- **4:** USB host test builds from 1.6. 53-byte routes with feature fields, and feature blocks.
 - **5-7:** presets, Round Robin Priority, Round Robin Velocity.
 - **8:** firmware 2.2. The Bluetooth module, the host slots it shares with USB Host, and device names. Saved routes are unchanged, bits 14 and 15 of a route's port masks are new ports.
 - **13:** firmware 2.13. The cable tester, see Cable tester.
 
 Patchling picks the route size from it, so it talks to both.
 
-Shared contract between the firmware (`Mini_MIDI_Multitool/Mini_MIDI_Multitool.ino`) and the
+Shared contract between the firmware (`FoxWizard_Main/FoxWizard_Main.ino`) and the
 web app (`mmm_web_interface/js/midi.js`). If you change something here, change it in both places.
 
 ## Framing
@@ -56,7 +56,7 @@ The route struct is 41 bytes → five groups of 7 + one group of 6 → packed to
 | 0x02   | IDENTITY_REPLY        | dev→host  | protocolVersion, fwMajor, fwMinor, maxRoutes(2), name (ASCII, remainder of message) Each version number is one 7-bit data byte, 127 at most (1.128 broke this, see TASKLIST.md). |
 | 0x10   | GET_GLOBAL            | host→dev  | (none)                                                         |
 | 0x13   | GET_STATUS            | host→dev  | (none). Protocol 2 |
-| 0x14   | STATUS_DATA           | dev→host  | sidecarPresent (0/1), hostPortMask (bit n = USB Host n+1 has a USB MIDI device, 7 bits from 1.74), sidecarDrops (saturates at 127), restartReason (0 none, 1 hang, 2 USB Host port stalled, 3 USB data sequence error, 4 USB buffer armed twice, 5 USB device stalled), restartPort (1-4, for reason 2), restartCount (recovery restarts since the sidecar powered up, saturates at 127). Protocol 2. Protocol 3 adds bpm(2) and clockStatus (0 clock unused, 1 master, 2 following, 3 following with no clock arriving, 4 Auto leading with its own clock, from 1.92). Firmware 1.44 adds hasTrs (1 = a TRS board is added on top of the bare sidecar module, so TRS 2-6 exist). 1.71 adds hubKnown, hubJacks, hubCount and hostWaiting (devices with no free slot), 1.74 the host brain's firmware version, 1.83 how hard the main loop has worked since the last status, then reset: longest pass in microseconds (2 bytes, low 7 bits first), loops stopped at the link input limit (0-127), loops input was held back because an output queue was filling (0-127), and the fullest the link, TRS and USB queues got as 0-127 of their size. 1.87 adds four counts, 0-127 each, since the last status: a Note On for a key already down, a Note Off for a key not down, the loop's Note Offs that nothing of the loop's was holding, and the loop's Note Ons for a note it was still holding |
+| 0x14   | STATUS_DATA           | dev→host  | sidecarPresent (0/1), hostPortMask (bit n = USB Host n+1 has a USB MIDI device, 7 bits from 1.74), sidecarDrops (saturates at 127), restartReason (0 none, 1 hang, 2 USB Host port stalled, 3 USB data sequence error, 4 USB buffer armed twice, 5 USB device stalled), restartPort (1-4, for reason 2), restartCount (recovery restarts since the USB host module powered up, saturates at 127). Protocol 2. Protocol 3 adds bpm(2) and clockStatus (0 clock unused, 1 master, 2 following, 3 following with no clock arriving, 4 Auto leading with its own clock, from 1.92). Firmware 1.44 adds hasTrs (1 = a TRS board is added on top of the bare sidecar module, so TRS 2-6 exist). 1.71 adds hubKnown, hubJacks, hubCount and hostWaiting (devices with no free slot), 1.74 the host brain's firmware version, 1.83 how hard the main loop has worked since the last status, then reset: longest pass in microseconds (2 bytes, low 7 bits first), loops stopped at the link input limit (0-127), loops input was held back because an output queue was filling (0-127), and the fullest the link, TRS and USB queues got as 0-127 of their size. 1.87 adds four counts, 0-127 each, since the last status: a Note On for a key already down, a Note Off for a key not down, the loop's Note Offs that nothing of the loop's was holding, and the loop's Note Ons for a note it was still holding |
 | 0x15   | LEARN                 | host→dev  | (none). Protocol 3. The next Note On or CC from any input is consumed and answered with LEARN_DATA. Gives up after 10 s |
 | 0x16   | LEARN_DATA            | dev→host  | type (1 note, 2 CC), channel (0-15), number, port bit (0 TRS/DIN … 6 TRS 2) |
 | 0x17   | GET_FEATURE           | host→dev  | type. Protocol 4 |
@@ -145,7 +145,7 @@ receive these commands. Firmware 1.0 ignores them anyway.
 - **First versions that take an update:** host brain 10, Bluetooth module 2. Below that, or with no module, `FW_BEGIN` gets `ERR_UPDATE`.
 - **ERR_UPDATE extra:** below 16 the module's updater error code. 0x70 no such module, 0x71 it did not answer, 0x72 its firmware is too old, 0x73 a block is still on its way, 0x74 blocks kept arriving damaged, 0x75 no update open. A `FW_BEGIN` or `FW_DATA` repeated while its block is still on its way waits for the same answer, a different command gets 0x73.
 - **Time:** the main brain answers a `FW_DATA` within 2.1 s and a `FW_BEGIN` within 9 s, inside Patchling's timeouts. `FW_END` waits up to 8 s and is not sent twice.
-- **Link:** `Foxwizard Host Edition/README.md`, Module updates.
+- **Link:** `HARDWARE.md`, Module updates.
 
 ## Global clock (protocol 3)
 
@@ -433,13 +433,13 @@ A slot is a copy of the saved settings image (the `FOX2` layout below) in the fl
 
 The Bluetooth module (an ESP32-S3) is on a second link. USB Host, BLE Host and USB devices on the module's own USB port share host slots. Slots 1-7 are the USB Host ports, slot 8 is a route's spare port bit (15) and only ever holds a Bluetooth device, slot 9 is BLE Device (port bit 14). A module device (Bluetooth or USB) may take slot 8, then USB Host slots 5, 6 and 7 when no USB device is in them. Slots 1-4 are the hub's jacks and never go to a module device. Route port bits: slot 1-4 bits 2-5, slot 5-7 bits 11-13, slot 8 bit 15, slot 9 bit 14. Saved routes do not change.
 
-Who has which slot, and their names, are in `/slots.fw` on the unit's filesystem: a returning device gets its slot back, a new one takes a slot nothing has used, then the one whose device has been gone longest, and a connected device's slot is never taken. Rules and tests: `Mini_MIDI_Multitool/src/ble_slots.h`.
+Who has which slot, and their names, are in `/slots.fw` on the unit's filesystem: a returning device gets its slot back, a new one takes a slot nothing has used, then the one whose device has been gone longest, and a connected device's slot is never taken. Rules and tests: `FoxWizard_Main/src/ble_slots.h`.
 
 GET_SLOTS index 0, the summary, answers SLOT_DATA with: 0, flags (bit 0 the module is there, 1 BLE Device is connected (Bluetooth, or a computer on the module's USB device port), 2 learning, 3 scanning, 4 force peripheral, 5 the module says its Tools settings are wrong), module firmware, generation (0-127, changes whenever a record would read differently), free (slots a Bluetooth device could take now), hosts (devices connected on the module, Bluetooth and USB), usb (bit 0 the module's USB port is a USB MIDI host, bit 1 unused (the port never changes role by itself), bit 2 the Bluetooth radio is off, protocol 10), board check code (0 fine, 1 Flash Size wrong). Index 1-8 answers: index, kind (0 empty, 1 USB, 2 Bluetooth), state (bit 0 a device is there now, bit 1 a module device may take this slot, bit 2 a module device holds it, Bluetooth or USB), name length, the name in ASCII (printable, 24 at most). Index 9 answers: 9, 3, state bit 0 connected, 0. A host reads the summary each poll and the records when the generation changes.
 
 BLE_ACTION action 1 starts (value 1) or stops (0) adding devices, as the module's button does: connect compatible Bluetooth MIDI devices and remember each. Action 2 forgets a host slot 1-8, disconnecting its device and clearing its name. Action 3 sets the module's USB port, 0 a USB MIDI host and 1 a USB MIDI device. Action 4 (protocol 10) turns the module's Bluetooth radio on (0) or off (1), with USB devices on the module carrying on. Both are saved on the module, which restarts, and the module's devices reconnect. With no free slot the unit sends a new device away, and Patchling does not offer Add Bluetooth Device.
 
-The names of USB devices come from the host brain (host firmware 9) and those of Bluetooth devices from the module, both over their links as control frames, see the link tables in `Foxwizard Host Edition/README.md`.
+The names of USB devices come from the host brain (host firmware 9) and those of Bluetooth devices from the module, both over their links as control frames, see the link tables in `HARDWARE.md`.
 
 ## Terminology: Poly Aftertouch vs. Channel Pressure
 
@@ -487,14 +487,14 @@ from being confused with each other.
 | 51    | launchpadFlags (protocol 4) | bit0: a Launchpad route plays an octave down, its output shifted like a -12 transpose, lights included. Firmware 1.43 |
 | 52    | spare (protocol 4) | zero. Room for later route features without another wire format change |
 
-**Port masks** (protocol 2): bit0 TRS/DIN, bit1 USB Device, bits 2-5 USB Host 1-4 (sidecar hub
-ports), bit6 TRS 2 (sidecar DIN IN and DIN OUT 1), bits 7-10 TRS 3-6 (sidecar DIN OUT 2-5, outputs
+**Port masks** (protocol 2): bit0 TRS/DIN, bit1 USB Device, bits 2-5 USB Host 1-4 (USB host module hub
+ports), bit6 TRS 2 (USB host module DIN IN and DIN OUT 1), bits 7-10 TRS 3-6 (USB host module DIN OUT 2-5, outputs
 only), bits 11-13 USB Host 5-7 (firmware 1.74, host firmware 6). Bits 14-15 are spare, kept for BLE MIDI. Bits 0-1 match the old inputDevice/outputDevice meaning, so a route with byte0 bit6 clear
 (saved or sent by protocol 1) keeps working unchanged. A protocol 1 host sends 41 bytes, and the
 firmware fills the missing port masks with zero.
 
 Without a matching route, USB Adaptor Mode sends every input to every port except the one it came in
-on, and Router Mode sends every input to every port. Sidecar ports count only while the sidecar is
+on, and Router Mode sends every input to every port. USB host module ports count only while the module is
 present.
 
 **Aftertouch → CC remap.** Normally a route with poly aftertouch enabled (byte3 bit4) passes it

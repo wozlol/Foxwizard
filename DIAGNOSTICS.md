@@ -8,7 +8,7 @@ How to see what the main brain is doing, and how much room it has left. Needs a 
 
 | Command | What it does |
 |---|---|
-| `version` | Firmware and protocol, the sidecar, the memory readout, the last restart |
+| `version` | Firmware and protocol, the USB host module, the memory readout, the last restart |
 | `all` | The whole clock check: the clock it sends, following one sent to it, taking over and re-locking. Needs Send Clock on |
 | `out [seconds]`, `in [bpm] [seconds]` | The two halves of it |
 | `session [seconds]` | A play session: chords, drum rolls, aftertouch floods, CC and pitch bend sweeps, Patchling-style loads. With no routes on the unit it loads a test setup into memory only, never saved, and restores it. Reports notes that never ended, memory, loop time, and whether the unit restarted. `--no-setup`, `--no-live`, `--skip chord,roll,at,sweep,sysex`, `--only-routes 1,2`, `--channels 1,10` |
@@ -56,7 +56,7 @@ Each stage of the main loop and the note path writes its number to a watchdog sc
 | 70 to 82 | the main loop between its services, 81 and 82 after the USB output and the link flow |
 | 84, 85, 86 | `pumpUsbIn`: before and after the TinyUSB read, and after its packets are handled |
 
-A **hard fault** is caught too (1.112): the unit saves the address it stopped at and restarts at once. `clock_check` prints "HARD FAULT at address 0x...". Look the address up with `arm-none-eabi-addr2line -f -e <build>/Mini_MIDI_Multitool.ino.elf 0x...` (the toolchain is in the Arduino15 packages folder).
+A **hard fault** is caught too (1.112): the unit saves the address it stopped at and restarts at once. `clock_check` prints "HARD FAULT at address 0x...". Look the address up with `arm-none-eabi-addr2line -f -e <build>/FoxWizard_Main.ino.elf 0x...` (the toolchain is in the Arduino15 packages folder).
 
 `STATUS_DATA` bytes 28 to 40 carry this, see `SYSEX_PROTOCOL.md`. A restart the unit asked for, a firmware update or a power cycle, leaves no stage.
 

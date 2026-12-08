@@ -47,12 +47,20 @@ What other adaptors can't do: route and remap MIDI without a computer.
 |---|---|
 | FoxWizard Jr | The FoxWizard without TRS-B. |
 | FoxWizard | The original. USB-C, one TRS/DIN in and one out. |
-| Host Edition | The FoxWizard plus a USB host module (an RP2040 sidecar). Up to 7 USB MIDI devices through hubs. |
-| Bluetooth Edition (planned) | The FoxWizard plus a Bluetooth module (an ESP32-S3 sidecar). Bluetooth MIDI devices, the FoxWizard as a Bluetooth MIDI device, and a USB port that hosts USB MIDI devices as well as it can, how many on a hub is not guaranteed. |
-| Hella Edition | The FoxWizard plus both sidecar modules, the USB host module and the Bluetooth module. |
+| Hella | The FoxWizard plus a USB Host port on the right for up to 7 USB MIDI devices through hubs, and Bluetooth MIDI with its own USB port on the left. Inside it adds two modules, a USB host module (RP2040-Zero) and a Bluetooth module (ESP32-S3 SuperMini). |
 | Deluxe (planned) | Everything on one board, with the extra TRS ports, the Bluetooth module's USB port, an AMY Synth and an Audio Looper. |
 
-Modules, pins and flashing are in [`Foxwizard Host Edition/README.md`](Foxwizard%20Host%20Edition/README.md).
+## Firmware
+
+Three firmwares make up the FoxWizard. Every edition runs the main firmware, and the Hella runs all three.
+
+| Folder | Runs on |
+|---|---|
+| [`FoxWizard_Main`](FoxWizard_Main) | the FoxWizard board itself, in every edition |
+| [`FoxWizard_USB_Host`](FoxWizard_USB_Host) | the Hella's USB host module |
+| [`FoxWizard_Bluetooth`](FoxWizard_Bluetooth) | the Hella's Bluetooth module |
+
+Patchling updates all three in one click. The current files, for installing by hand, are in [`Firmware`](Firmware). Modules, pins, the link between the boards and flashing are in [`HARDWARE.md`](HARDWARE.md).
 
 ## Gallery
 

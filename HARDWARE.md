@@ -1,17 +1,17 @@
-# FoxWizard Host Edition and Bluetooth modules
+# FoxWizard Hardware
 
-Build and protocol notes for the modules that add ports to the FoxWizard. How to use an edition is in `../MANUAL.md`.
+Build and protocol notes for the three FoxWizard firmwares and the boards they run on. How to use a FoxWizard is in `MANUAL.md`.
 
-The Host Edition is two RP2040s joined by a 2-wire serial link. The Bluetooth module (Bluetooth and Hella editions) is an ESP32-S3 on a second link, see Bluetooth module below.
+The Hella is the FoxWizard plus two modules. The USB host module is a second RP2040 joined to the FoxWizard by a 2-wire serial link. The Bluetooth module is an ESP32-S3 on a second link, see Bluetooth module below.
 
 - **Main brain:** the FoxWizard. Runs all routing, its native USB MIDI device port, and its DIN/TRS IN and OUT.
 - **Host brain:** USB host for a 4-port hub, plus 1 DIN/TRS MIDI IN and 5 DIN/TRS MIDI OUTs. No routing. It tags everything with the port it came from and sends it to the main brain.
 
-The only custom FoxWizard board today is the original (OG). Every other edition is the OG plus one or both of two sidecar modules: an RP2040-Zero (the USB host module, Host and Hella editions) and an ESP32-S3 SuperMini (the Bluetooth module, Bluetooth and Hella editions). The Deluxe is one new PCB with both modules' circuits on it.
+The only custom FoxWizard board today is the original (OG). The Jr is the OG without TRS-B. The Hella is the OG plus two modules: an RP2040-Zero (the USB host module) and an ESP32-S3 SuperMini (the Bluetooth module). The Deluxe, planned, is one new PCB with both modules' circuits on it.
 
 ## Without a host brain
 
-The main brain firmware runs the same with or without a host brain attached, so one firmware covers both.
+The main brain firmware runs the same with or without the modules attached, so the Jr, the FoxWizard and the Hella all run the same main firmware.
 
 - GP26 has its internal pull-up on, so an unconnected link reads as idle.
 - The host brain counts as present only for 1.5 s after its last port map frame, which it sends every 500 ms.
@@ -22,11 +22,13 @@ Tested on hardware: it runs with the host brain disconnected and picks it up whe
 
 ## Folders
 
+These are the only FoxWizard firmwares. The Hella runs all three. The Jr and the FoxWizard run `FoxWizard_Main` alone.
+
 | Folder | Firmware |
 |---|---|
-| `../Mini_MIDI_Multitool` | Main brain, the one FoxWizard firmware, for units with and without a host brain. |
-| `Foxwizard_Host_Edition_Sidecar` | Host brain, the RP2040 sidecar module (a Waveshare RP2040-Zero), and the same chip on the Deluxe. |
-| `Foxwizard_Bluetooth_Sidecar` | Bluetooth module, on an ESP32-S3 SuperMini or Waveshare Zero. |
+| `FoxWizard_Main` | Main brain, the one main firmware for every FoxWizard. |
+| `FoxWizard_USB_Host` | Host brain, the USB host module (a Waveshare RP2040-Zero), and the same chip on the Deluxe. |
+| `FoxWizard_Bluetooth` | Bluetooth module, on an ESP32-S3 SuperMini or Waveshare Zero. |
 
 Each sketch folder has `board_check.h`, which stops the build with the Tools setting to change if one is wrong, and `foxwizard_link.h` and `ump.h`, identical copies kept in all three folders.
 
@@ -34,14 +36,15 @@ Each sketch folder has `board_check.h`, which stops the build with the Tools set
 
 `mmm_web_interface/firmware/build_firmware.sh --test-channel` builds the main brain into `mmm_web_interface/firmware/test/`. Patchling served from this computer (`serve.sh`) or opened with `?test` in its address shows a "Test builds" tag and offers those builds through its update button. The live site only ever offers the live firmware in `firmware/`. Patchling and the firmware share each version number.
 
-The sidecar can't be updated through Patchling. Flash it from the Arduino IDE.
+The test channel also carries the module firmwares. Patchling updates the USB host module and the Bluetooth module through the FoxWizard, see Module updates.
 
 ## Releasing
 
-1. `mmm_web_interface/firmware/build_firmware.sh` (no options) publishes the live firmware into `mmm_web_interface/firmware/`.
-2. Merge to `main` and push.
-3. Copy `mmm_web_interface/` to the Patchling site (woz.lol/fox).
-4. Upload the `.uf2` to woz.lol/foxwizard-midi-multitool-firmware.
+1. Build the test channel and test it on hardware through Patchling served from this computer.
+2. Copy the tested files into `mmm_web_interface/firmware/` with `firmware.json`, and the three current files into `Firmware/`.
+3. Commit to `main`, tag `vX.Y` and push. `main` is the only branch and always matches the firmware on sale.
+4. `mmm_web_interface/publish_to_server.sh` uploads Patchling and the firmware to woz.lol/fox.
+5. Update woz.lol/foxwizard-midi-multitool-firmware with the new files.
 
 ## Arduino settings
 
@@ -56,13 +59,13 @@ CPU Speed stays at the RP2040 board's default, 200 MHz. Each sketch lists its se
 
 **Tinkerers:** the host brain must use **Tools -> USB Stack -> Adafruit TinyUSB Host (native)**. With any other USB Stack setting it won't compile, or won't act as a USB host.
 
-The host brain uses its own vendored copy of TinyUSB in `Foxwizard_Host_Edition_Sidecar/src/`, with the RP2040 host fixes it needs, so whatever TinyUSB you have installed doesn't matter. See `VENDORED.md` there. The main brain uses the installed Adafruit TinyUSB Library.
+The host brain uses its own vendored copy of TinyUSB in `FoxWizard_USB_Host/src/`, with the RP2040 host fixes it needs, so whatever TinyUSB you have installed doesn't matter. See `VENDORED.md` there. The main brain uses the installed Adafruit TinyUSB Library.
 
 ## Flashing the host brain
 
-How depends on which host sidecar you have.
+How depends on the board.
 
-### RP2040-Zero sidecar
+### RP2040-Zero
 
 Over the Zero's own USB-C port, like any Arduino upload. Unplug the OTG adapter and hub first, and hold BOOT while plugging in if the upload doesn't start.
 
@@ -99,7 +102,7 @@ On the Deluxe the main brain also has its own pins for the host brain's SWD, see
 | GP5 | DIN/TRS MIDI IN (UART1 RX) |
 | GP6, GP7, GP8, GP9 | DIN/TRS MIDI OUT 2-5 (PIO serial TX) |
 | GP10, GP11, GP12, GP13 | Hub port 1-4 status lights, active HIGH |
-| GP14 | TRS detection, internal pull-up. Floating: the sidecar module alone, no TRS 2-6. Grounded: the Deluxe, with TRS 2-6 |
+| GP14 | TRS detection, internal pull-up. Floating: the USB host module alone, no TRS 2-6. Grounded: the Deluxe, with TRS 2-6 |
 | Native USB | USB host to the hub upstream port |
 
 Both brains share ground.
@@ -108,7 +111,7 @@ Status lights stay on while a USB MIDI device is mounted on that port and blink 
 
 ## Deluxe host circuit (planned)
 
-The Host and Hella editions use an RP2040-Zero as the host brain and need none of this. On the Deluxe the host brain is a bare RP2040 on the board with:
+The Hella uses an RP2040-Zero as the host brain and need none of this. On the Deluxe the host brain is a bare RP2040 on the board with:
 
 
 - **Hub:** Microchip USB2514B, 4-port USB 2.0 hub, soldered on the board, so hub port numbers always match the same physical jacks.
@@ -121,14 +124,14 @@ The Host and Hella editions use an RP2040-Zero as the host brain and need none o
 
 ## TRS 2-6 detection
 
-The sidecar module alone (RP2040-Zero) has the USB host and nothing else. The Deluxe also has the extra TRS jacks, TRS 2-6 (they share the main brain's DIN/TRS pin layout: one shared DIN IN/TRS OUT 1 plus four more TRS OUTs). GP14 tells the firmware which:
+The USB host module alone (RP2040-Zero) has the USB host and nothing else. The Deluxe also has the extra TRS jacks, TRS 2-6 (they share the main brain's DIN/TRS pin layout: one shared DIN IN/TRS OUT 1 plus four more TRS OUTs). GP14 tells the firmware which:
 
-- **Floating** (its internal pull-up, nothing wired to it): the sidecar module alone. USB Host only.
+- **Floating** (its internal pull-up, nothing wired to it): the USB host module alone. USB Host only.
 - **Grounded:** the Deluxe. USB Host plus TRS 2-6.
 
-The sidecar reads GP14 once at power on, eight times over 8 ms after the pull-up settles, all of which must say grounded, and sends it to the main brain as bit 4 of the port map
+The USB host module reads GP14 once at power on, eight times over 8 ms after the pull-up settles, all of which must say grounded, and sends it to the main brain as bit 4 of the port map
 frame (`CONTROL_PORT_MAP`, alongside the hub's mounted-device bits). The main brain reports it to
-Patchling over `GET_STATUS`, which shows the TRS 2-6 switches only when the sidecar has them wired.
+Patchling over `GET_STATUS`, which shows the TRS 2-6 switches only when the USB host module has them wired.
 A board adding TRS 2-6 grounds GP14; nothing else changes in the firmware.
 
 ## Testing on an RP2040-Zero
@@ -146,10 +149,10 @@ the main brain's own activity lights, with one deliberate exception for a dead l
 
 | Light | Meaning |
 |---|---|
-| Blue, fading | Any MIDI activity through the sidecar (a hub USB port or a DIN/TRS port, either direction). Fades up over 1 s and back down over 1/2 s, follows the main brain's brightness knob. |
+| Blue, fading | Any MIDI activity through the USB host module (a hub USB port or a DIN/TRS port, either direction). Fades up over 1 s and back down over 1/2 s, follows the main brain's brightness knob. |
 | White, fading | The same fade, for a USB device (MIDI or not) just being plugged in. |
 | Purple, instant | Two flashes, right after a restart a USB fault caused. See Restart reports below. |
-| Purple, blinking fast | Nothing heard from the main brain for over 1 second: check the link wires, the ground wire, and that the main brain runs the Host Edition firmware. |
+| Purple, blinking fast | Nothing heard from the main brain for over 1 second: check the link wires, the ground wire, and that the main brain runs the current `FoxWizard_Main` firmware. |
 
 USB-A devices and hubs have no CC, so the Zero's own 5.1 kΩ CC resistors don't matter. A USB-C device on a USB-C to USB-C cable will not power up from the Zero.
 
@@ -186,14 +189,14 @@ Port 15 carries control frames. The word's four bytes are the frame type (0-15) 
 | 3, host restart | Host to main | Byte 1 = last restart reason, byte 2 = hub port (for a wedge), byte 3 = restart count. Sent with the port map. |
 | 6, host hub | Host to main | Byte 1 = downstream jacks of the hubs attached (0 no hub), byte 2 = hubs attached, byte 3 = devices waiting for a free slot. Sent with the port map. Host firmware 4. |
 | 5, host report | Host to main | Byte 1 = index, bytes 2-3 = report bytes 2 x index and 2 x index + 1. The 240-byte host report, sent six times with the heartbeat after a recovery restart. Host firmware 3. |
-| 4, brightness | Main to host | Byte 1 = the LED brightness knob, 0-10. Sent whenever it changes, and once a sidecar (re)appears. |
+| 4, brightness | Main to host | Byte 1 = the LED brightness knob, 0-10. Sent whenever it changes, and once the USB host module (re)appears. |
 | 7, slot reserve | Both ways | Main to host: byte 1 = the USB Host slots held for a Bluetooth device, slot n is bit n-1, sent every 500 ms and on a change. Host to main: the ones it is keeping free (held and not in use by a USB device). Host firmware 9. |
 | 14, update | Both ways | The op is the high nibble of byte 0, see Module updates. Host firmware 10. |
 | 8, device name | Host to main | Byte 1 = chunk << 4 or slot (1-7), bytes 2-3 = two characters of the name, 0 ends it. The whole name, 12 chunks, when the product string has been read and every 5 s after. Host firmware 9. |
 
 `foxwizard_link.h` holds the frame code and queue rules. Both sketch folders carry an identical copy.
 
-`ump.h` holds the MIDI 2.0 packet code: UMP message lengths, the conversion to and from USB MIDI 1.0 packets, and the MIDI 1.0 and MIDI 2.0 Protocol translation. Both sketch folders carry an identical copy, and `Mini_MIDI_Multitool/tests/ump_test.cpp` checks it on a computer.
+`ump.h` holds the MIDI 2.0 packet code: UMP message lengths, the conversion to and from USB MIDI 1.0 packets, and the MIDI 1.0 and MIDI 2.0 Protocol translation. Both sketch folders carry an identical copy, and `FoxWizard_Main/tests/ump_test.cpp` checks it on a computer.
 
 ## Buffering, flow control, and drops
 
@@ -243,9 +246,9 @@ The host brain reports its total drop count in its port map frame. The main brai
 |---|---|---|---|
 | TRS/DIN | yes | yes | Main brain |
 | USB Device | yes | yes | Main brain, to a computer |
-| USB Host 1-7 | yes | yes | Sidecar, one per slot (7 from host firmware 6, 4 before) |
-| TRS 2 | yes | yes | Sidecar DIN IN and DIN OUT 1 |
-| TRS 3-6 | | yes | Sidecar DIN OUT 2-5 |
+| USB Host 1-7 | yes | yes | USB host module, one per slot (7 from host firmware 6, 4 before) |
+| TRS 2 | yes | yes | USB host module DIN IN and DIN OUT 1 |
+| TRS 3-6 | | yes | USB host module DIN OUT 2-5 |
 
 ### Port maximums
 
@@ -255,23 +258,23 @@ Everything fitted: the Deluxe.
 |---|---|---|
 | Inputs | 10 | TRS/DIN, USB Device, USB Host 1-7, TRS 2 |
 | Outputs | 14 | TRS/DIN, USB Device, USB Host 1-7, TRS 2-6 |
-| DIN/TRS outs | 6 | TRS/DIN on the main brain, TRS 2-6 on the sidecar |
-| DIN/TRS ins | 2 | TRS/DIN on the main brain, TRS 2 on the sidecar |
+| DIN/TRS outs | 6 | TRS/DIN on the main brain, TRS 2-6 on the USB host module |
+| DIN/TRS ins | 2 | TRS/DIN on the main brain, TRS 2 on the USB host module |
 | USB Host devices at once | 7 | 4 on the board's own jacks, up to 3 more through a hub plugged into one of them |
 
 - Every port has its own switch in Patchling, as an input and as an output, and a route picks any combination of each. A route's ports are 16 bits. Bits 14 and 15 are the Bluetooth module's, see Shared slots.
-- The ports do not trade against each other. Each has its own fixed bit, so fewer USB Host devices does not free a bit for more DIN outs, and 7 USB Host with 6 DIN/TRS outs works at once. 5 sidecar DIN outs is the limit, there is no bit for a sixth.
+- The ports do not trade against each other. Each has its own fixed bit, so fewer USB Host devices does not free a bit for more DIN outs, and 7 USB Host with 6 DIN/TRS outs works at once. 5 USB host module DIN outs is the limit, there is no bit for a sixth.
 - Grounding GP14 only shows TRS 2-6 in Patchling and sends nothing else. It takes no USB Host slot, the pins are separate (DIN/TRS GP4-GP9, hub lights GP10-GP13, USB Host is the native USB port).
 - Fewer ports are not a gain, except that a Bluetooth device can take an empty USB Host slot 5-7, see Shared slots. That does not change a saved route.
 
-Sidecar ports exist only while a sidecar is present. Without routes:
+USB host module ports exist only while the module is present. Without routes:
 
 - **USB Adaptor Mode:** every input goes to every other port, never back to the port it came in on. A device on USB Host 1 reaches USB Host 2-4 but never hears itself.
 - **Router Mode:** every input goes to every output, its own port included.
 
-Routes take over from the mode for whatever they match. Each route picks any combination of input ports and output ports. In Patchling the USB Host and TRS 2-6 switches appear once a sidecar is detected, the badge adds "· Host", and a green dot marks USB Host ports with a device plugged in. Patchling never says "sidecar" to customers, who buy a FoxWizard or a FoxWizard Host Edition.
+Routes take over from the mode for whatever they match. Each route picks any combination of input ports and output ports. In Patchling the USB Host and TRS 2-6 switches appear once the USB host module is detected, the badge adds "· Host", and a green dot marks USB Host ports with a device plugged in. Patchling never says "sidecar" to customers, who buy a FoxWizard or a Hella.
 
-- SysEx replies to FoxWizard commands from the sidecar go back out the port they came in on.
+- SysEx replies to FoxWizard commands from the USB host module go back out the port they came in on.
 - USB devices with no MIDI OUT (input-only controllers) are never sent anything.
 
 ## Launchpad
@@ -303,18 +306,18 @@ For old octave-per-row Launchpads (Mini mk1 and mk2). A route with the Launchpad
 
 ## Recovery
 
-- **Both brains:** a hardware watchdog reboots the brain if its loop stops running, 4 s on the main brain and 2 s on the sidecar. That covers a hang anywhere, a USB hot-plug hang included.
-- **Sidecar:** if queued output to a USB device hasn't moved for 3 s, the USB host has wedged, and the sidecar reboots. Every device re-enumerates in about a second.
-- **USB driver faults:** stock TinyUSB's RP2040 host driver halts the chip with `panic()` on a USB data sequence error, a buffer armed twice, or a request to clear a device's stalled endpoint. The sidecar's vendored copy (`Foxwizard_Host_Edition_Sidecar/src/Adafruit_TinyUSB/VENDORED.md`) restarts at once instead, with the fault as the reason, rather than halting until the watchdog fires. Recovering in place without a restart was tried and caused more faults, so it was taken back out.
-- **Restart reports:** after a recovery restart the sidecar's diagnostic light flashes purple twice. Patchling shows the reason in a red message that stays until clicked. Clicking the badge opens the full host report, with a Copy button.
+- **Both brains:** a hardware watchdog reboots the brain if its loop stops running, 4 s on the main brain and 2 s on the USB host module. That covers a hang anywhere, a USB hot-plug hang included.
+- **USB host module:** if queued output to a USB device hasn't moved for 3 s, the USB host has wedged, and the USB host module reboots. Every device re-enumerates in about a second.
+- **USB driver faults:** stock TinyUSB's RP2040 host driver halts the chip with `panic()` on a USB data sequence error, a buffer armed twice, or a request to clear a device's stalled endpoint. The USB host module's vendored copy (`FoxWizard_USB_Host/src/Adafruit_TinyUSB/VENDORED.md`) restarts at once instead, with the fault as the reason, rather than halting until the watchdog fires. Recovering in place without a restart was tried and caused more faults, so it was taken back out.
+- **Restart reports:** after a recovery restart the USB host module's diagnostic light flashes purple twice. Patchling shows the reason in a red message that stays until clicked. Clicking the badge opens the full host report, with a Copy button.
 - **Host report (host firmware 3):** a black box in RAM the startup code doesn't clear, so it survives any restart but a power cycle. It holds each port's device VID:PID, packets taken and sent, the last packet taken, the last 16 events, and which part of the loop was running. A recovery restart also notes each port's waiting packets and the one at the front.
 - **Buffer armed twice:** the only fault seen so far, and only right after plugging USB devices in or out, never while playing. Likely a race in TinyUSB's RP2040 hot-plug cleanup. It recovers in about a second, so Patchling shows it as a brief yellow "reset its USB ports after a device change" instead.
-- **Stuck notes:** when the sidecar restarts or disappears, the main brain sends Note Offs for every note still held from USB Host and TRS 2, through the same routes as a real Note Off. When the sidecar restarts or comes back, the main brain also sends All Notes Off (CC 123) on all channels to the sidecar's ports only, for notes those outputs missed while it was gone. The main brain's own ports are left alone.
+- **Stuck notes:** when the USB host module restarts or disappears, the main brain sends Note Offs for every note still held from USB Host and TRS 2, through the same routes as a real Note Off. When the USB host module restarts or comes back, the main brain also sends All Notes Off (CC 123) on all channels to the USB host module's ports only, for notes those outputs missed while it was gone. The main brain's own ports are left alone.
 - **Main brain:** handles at most 64 USB Device packets and 64 TRS/DIN bytes per loop, so a flood such as a DAW feedback loop can't starve the link, the lights, or the button.
 
 ## Bluetooth module
 
-An ESP32-S3 SuperMini or Waveshare ESP32-S3-Zero on a second link to the main brain. It does no routing, like the host brain. Firmware: `Foxwizard_Bluetooth_Sidecar`.
+An ESP32-S3 SuperMini or Waveshare ESP32-S3-Zero on a second link to the main brain. It does no routing, like the host brain. Firmware: `FoxWizard_Bluetooth`.
 
 - **BLE Device:** the FoxWizard as a Bluetooth MIDI device to a phone or computer. Always advertising, link port 9, route port bit 14. A computer on the module's USB device port is a second peer on the same link port, both hear the port and both play into it, and the connected flag is up for either.
 - **Handles:** a device on the module, Bluetooth or USB, has a handle 1-4 (`MODULE_HANDLES` in `board_config.h`), link port = handle. The main brain tracks 4. Of those, `BLE_HOSTS_MAX` is 2 Bluetooth hosts, because NimBLE-Arduino allows 3 Bluetooth connections in all by default and BLE Device is one. `USB_HOSTS_MAX` is 2 USB devices on the module's own USB port, see USB port below.
@@ -400,7 +403,7 @@ Both modules are updated from Patchling through the FoxWizard over the link wire
 
 TX and RX cross, a wire from one board's output goes to the other board's input. If the S3 board prints 43 and 44 or IO43 and IO44 instead of TX and RX, RX is 44 and TX is 43.
 
-There is no separate Host Edition board. The Host Edition is the OG with an RP2040-Zero, the Hella adds an S3 SuperMini, and the Deluxe is the one new PCB with both modules' circuits.
+The Hella is the OG with an RP2040-Zero and an S3 SuperMini. The Deluxe is the one new PCB with both modules' circuits.
 
 ### Chart 2: the Deluxe PCB, by chip pin numbers
 
@@ -450,14 +453,14 @@ Main 2.8, host brain 11, Bluetooth module 13. Patchling sends a module's image t
 - **Sends:** a damaged block is sent again at once, 6 sends in all. Begin waits 3 s for a reply, data 700 ms, and both are sent 3 times in all. End waits 8 s and is sent once, the module may already be restarting. A data chunk the module already has is confirmed again, not written twice.
 - **While open:** the main brain sends no MIDI to that module. The host brain stops its USB host, DIN ports and outputs and drops what arrives, the Bluetooth module keeps its Bluetooth connections. 15 s without a frame from the main brain closes the update, the host brain restarts and the Bluetooth module just closes it.
 - **Staging:** the host brain writes the image into the filesystem part of its flash with the Updater (vendored, `src/ota/VENDORED.md`), and the bootloader installs it on the restart after end. The Bluetooth module writes the other app slot and boots it after end. Both check the size and MD5 of the whole image first.
-- **Tests:** `Mini_MIDI_Multitool/tests/fw_relay_test.cpp` (blocks, resends, a link that drops and damages frames). Bench: `tools/clock_check update FILE.bin --target host|bluetooth`.
+- **Tests:** `FoxWizard_Main/tests/fw_relay_test.cpp` (blocks, resends, a link that drops and damages frames). Bench: `tools/clock_check update FILE.bin --target host|bluetooth`.
 
 ## Flashing the modules
 
-- **Bluetooth module, first time and after:** its own USB-C, with the Tools settings above and BOOT held while plugging in, every time, because the port is a MIDI port while the module runs and has no serial port for the IDE to reset. Press RESET after the upload. Bluetooth and Hella units are flashed this way before they ship, and a module whose firmware is dead is rescued the same way. `build_firmware.sh` also publishes the whole flash as `foxwizard-bluetooth-N-full.bin` (written at address 0) and the host brain as `foxwizard-host-N.uf2`, for flashing by hand without the Arduino IDE, see MANUAL.md.
-- **Host brain on the Deluxe:** SWD pads, see above. On the Hella and the Host Edition it is an RP2040-Zero, flashed over its own USB-C with BOOT held.
-- **Updating the modules from Patchling, on the Hella as well as the Deluxe:** Module updates above. Needs the host brain flashed once with `Flash Size 2MB (Sketch: 1MB, FS: 1MB)` and the Bluetooth module with the default partition scheme, each at the version above or later. A module older than that, or flashed with another layout, is updated by hand: the host brain over its own USB-C and BOOT button (RP2040-Zero, Hella and Host Edition) or SWD pads (the Deluxe), the Bluetooth module over its USB-C. Patchling shows an update badge per module and `build_firmware.sh` publishes the module images next to the main brain's.
-- **Planned, a probe build on the main brain:** for the first flash of the Deluxe's host brain, Raspberry Pi's `debugprobe` firmware with `PROBE_PIN_OFFSET` 6, so SWCLK is GPIO6 and SWDIO is GPIO7 (the pins in Chart 2), the reset line on GPIO8, and its stock reset, UART and light pins moved off GP1, GP4 and GP5 (DIN in, IN light, button). Load it over USB with the firmware pads shorted, flash the host brain over SWD from a computer with OpenOCD, short the pads again and load the main firmware. The Hella and the Host Edition use an RP2040-Zero as the host brain, which has no debug pads, so none of this applies to them.
+- **Bluetooth module, first time and after:** its own USB-C, with the Tools settings above and BOOT held while plugging in, every time, because the port is a MIDI port while the module runs and has no serial port for the IDE to reset. Press RESET after the upload. Hella units are flashed this way before they ship, and a module whose firmware is dead is rescued the same way. `build_firmware.sh` also publishes the whole flash as `foxwizard-bluetooth-N-full.bin` (written at address 0) and the host brain as `foxwizard-host-N.uf2`, for flashing by hand without the Arduino IDE, see MANUAL.md.
+- **Host brain on the Deluxe:** SWD pads, see above. On the Hella it is an RP2040-Zero, flashed over its own USB-C with BOOT held.
+- **Updating the modules from Patchling, on the Hella as well as the Deluxe:** Module updates above. Needs the host brain flashed once with `Flash Size 2MB (Sketch: 1MB, FS: 1MB)` and the Bluetooth module with the default partition scheme, each at the version above or later. A module older than that, or flashed with another layout, is updated by hand: the host brain over its own USB-C and BOOT button (the RP2040-Zero on the Hella) or SWD pads (the Deluxe), the Bluetooth module over its USB-C. Patchling shows an update badge per module and `build_firmware.sh` publishes the module images next to the main brain's.
+- **Planned, a probe build on the main brain:** for the first flash of the Deluxe's host brain, Raspberry Pi's `debugprobe` firmware with `PROBE_PIN_OFFSET` 6, so SWCLK is GPIO6 and SWDIO is GPIO7 (the pins in Chart 2), the reset line on GPIO8, and its stock reset, UART and light pins moved off GP1, GP4 and GP5 (DIN in, IN light, button). Load it over USB with the firmware pads shorted, flash the host brain over SWD from a computer with OpenOCD, short the pads again and load the main firmware. The Hella uses an RP2040-Zero as the host brain, which has no debug pads, so none of this applies to it.
 - **Planned, an SWD flash mode in the main firmware:** routing paused with a notice, a free PIO state machine borrowed or plain GPIO, the watchdog fed, a restart at the end. Only the SWD engine and the flashing steps, no USB probe side. A failed flash is run again, the host brain cannot be bricked.
 
 ### Updating a module by hand
@@ -490,12 +493,10 @@ The exposed pads on the main brain are GP14, GP15, GP26, GP27, GP28 and GP29. GP
 |---|---|---|---|
 | FoxWizard Jr | RP2040, no TRS-B hardware | | |
 | FoxWizard | RP2040 | | |
-| Host Edition | RP2040 | RP2040-Zero | |
-| Bluetooth Edition | RP2040 | | ESP32-S3 SuperMini |
-| Hella Edition | RP2040 | RP2040-Zero | ESP32-S3 SuperMini |
-| Deluxe | RP2040 | RP2040 on the board with its hub, SWD pads and TRS 2-6 | ESP32-S3-WROOM-1-N16R8 on the board, with an ES8388 codec |
+| Hella | RP2040 | RP2040-Zero | ESP32-S3 SuperMini |
+| Deluxe (planned) | RP2040 | RP2040 on the board with its hub, SWD pads and TRS 2-6 | ESP32-S3-WROOM-1-N16R8 on the board, with an ES8388 codec |
 
-One main brain firmware covers every edition, it finds each module by its link.
+One main brain firmware covers every edition. It finds each module by its link.
 
 ## Planned
 

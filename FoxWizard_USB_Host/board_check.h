@@ -1,6 +1,6 @@
 #pragma once
 
-// Checks the Arduino Tools settings for the USB host module (the RP2040 sidecar), so a first flash with a wrong one stops with the
+// Checks the Arduino Tools settings for the USB host module (the RP2040-Zero in the Hella), so a first flash with a wrong one stops with the
 // setting to change. The settings are listed at the top of the sketch.
 
 #ifndef ARDUINO_ARCH_RP2040

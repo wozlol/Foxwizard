@@ -1,7 +1,7 @@
 #pragma once
 
-// Shared by the main brain and both sidecars. Keep the copies in Mini_MIDI_Multitool, Foxwizard_Host_Edition_Sidecar and
-// Foxwizard_Bluetooth_Sidecar identical. Frame format and ports: Foxwizard Host Edition/README.md.
+// Shared by the main brain and both modules. Keep the copies in FoxWizard_Main, FoxWizard_USB_Host and
+// FoxWizard_Bluetooth identical. Frame format and ports: HARDWARE.md.
 
 #include <stdint.h>
 #include <string.h>
@@ -25,7 +25,7 @@ inline uint8_t hostMaskBit(uint8_t slot) { return slot <= 4 ? slot - 1 : slot; }
 
 // The Bluetooth module (the ESP32-S3) is on its own link with the same frames. Its ports: 1-8 are BLE Host connections (the
 // handle the module gives each one), 9 is BLE Device, the FoxWizard's own Bluetooth MIDI port, 15 is control. The main brain
-// gives each BLE Host a USB Host slot (5-7) or the shared slot 8, see the slots table in the Host Edition README.
+// gives each BLE Host a USB Host slot (5-7) or the shared slot 8, see the slots table in HARDWARE.md.
 constexpr uint8_t LINK_PORT_BLE_DEVICE = 9;
 constexpr uint8_t BLE_HANDLES = 8;
 
@@ -33,7 +33,7 @@ constexpr uint8_t BLE_HANDLES = 8;
 constexpr uint8_t CONTROL_PORT_MAP = 1; // host -> main. byte 1 = port mask, 2 = fw version, 3 = drops
 constexpr uint8_t CONTROL_FLOW = 2;     // both ways. byte 1 = 1 pause, 0 resume
 constexpr uint8_t CONTROL_HOST_RESTART = 3; // host -> main. byte 1 = last restart reason, 2 = hub port, 3 = restart count
-constexpr uint8_t CONTROL_BRIGHTNESS = 4; // main -> host. byte 1 = ledBrightnessStep (0-10), for the sidecar's status LED
+constexpr uint8_t CONTROL_BRIGHTNESS = 4; // main -> host. byte 1 = ledBrightnessStep (0-10), for the USB host module's status LED
 constexpr uint8_t CONTROL_HOST_HUB = 6;    // host -> main. byte 1 = downstream jacks of the hubs attached (0 no hub), 2 = hubs attached, 3 = devices waiting for a free slot
 constexpr uint8_t CONTROL_HOST_REPORT = 5; // host -> main. byte 1 = index, 2-3 = report bytes 2*index and 2*index+1
 // Slots shared by USB Host and BLE Host (host firmware 9, Bluetooth module 1, main 2.2).
