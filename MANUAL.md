@@ -48,7 +48,7 @@ The Hella has Bluetooth MIDI. It hosts up to 2 Bluetooth devices and can also sh
 
 - **BLE Host:** a Bluetooth MIDI device the FoxWizard connects to, such as a keyboard. It works like a USB Host port.
 - **BLE Device:** the FoxWizard itself, showing up as a Bluetooth MIDI device to a phone or computer. It is one port, like the USB-C one. A computer plugged into the left USB port (set to Device, below) uses this same port.
-- **The left USB port:** switches between Host and Device with the **USB Port** setting in Patchling's Bluetooth row. As a Host it plays up to 2 USB MIDI devices, on a hub too. A third waits until one is unplugged. Use a powered hub for devices that need power. As a Device the FoxWizard shows up on a computer as a MIDI port named FoxWizard Bluetooth. Bluetooth restarts when you change it. The port never changes role by itself.
+- **The left USB port:** switches between Host and Device with the **USB Port** setting in Patchling's Bluetooth row. As a Host it plays up to 2 USB MIDI devices, on a hub too. A third waits until one is unplugged. Use a powered hub for devices that need power. As a Device the FoxWizard shows up on a computer as a MIDI port named FoxWizard Bluetooth. It shares one port with BLE Device, so the Bluetooth row shows them together as BLE Device or USB Device. Bluetooth restarts when you change it. The port never changes role by itself.
 
 Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below.
 
@@ -79,7 +79,7 @@ USB Host devices, BLE Host devices and USB devices on the left USB port share th
 
 - Each slot remembers its device. A device you plug in or connect again gets its own slot back, so your routes keep working.
 - A new device takes a slot that has never been used, then the slot of the device that has been gone longest. Patchling tells you whose slot it took.
-- A device that is connected never loses its slot. **Forget** on a slot frees it at once.
+- A device that is connected never loses its slot. Patchling's Bluetooth row lists your Bluetooth devices, and **Forget** frees one's slot at once. USB devices are not listed there, unplugging one is enough.
 - When every slot has a connected device, Patchling won't let you add another Bluetooth device and tells you to unplug a USB device first. A USB device plugged in while the slots are full waits until one frees up.
 - Patchling shows each device's name on the input and output switches when it can tell. USB and Bluetooth devices send their names. You can type your own name for any port, which helps with devices that call themselves "USB MIDI Device". Two of the same device show as "Name (2)".
 
@@ -210,7 +210,7 @@ Up to 4 routes can arp at once, all on the Global Clock.
 | Gate % | 5-100 |
 | Swing | Off, or 54 to 75%. Delays the off-beat steps and nothing else, so the arp has a shuffle and the MIDI clock stays straight. 50% is straight, 66% is a triplet feel, 75% is the most. Each arp has its own |
 | Swing Base | shown when Swing is on: every second 16th (default) or every second 8th is delayed |
-| Velocity | Played, Fixed, or Aftertouch |
+| Velocity | Played, Fixed, Aftertouch or Aftertouch Lite. Aftertouch sets each hit from how hard you press the pad, and the pressure also goes out to your sound module. Aftertouch Lite sets the hits the same way and keeps the pressure from going any further, so the sound module only gets notes |
 | Bypass ch | also sends the played notes, unarped, on this channel |
 | Bass ch | also plays the lowest held note an octave down on this channel |
 | Hold | a CC that holds the arp's notes, with Learn |
@@ -429,6 +429,7 @@ The **Presets** button at the top of Patchling opens a window with two parts.
 
 - **This Preset, Download**: saves the preset on screen to an XML file.
 - **This Preset, Upload**: loads an XML file into the app. Save to Device afterward to push it to the hardware.
+- **This Preset, Copy To**: puts a copy of the preset on screen, with its name, into another slot. The same **Copy To** button sits at the end of the Preset row. Right click any slot number to copy that one instead. Dashed numbers are empty. Patchling asks before it replaces a preset, and a number past the last slot adds slots up to it. The FoxWizard stays on the preset it is on. Copying into the open preset puts the copy on screen and saves it. Needs firmware 2.7 with a FoxWizard connected.
 - **Preset Name and Bundle Name**: Preset Name names the preset in use and also shows next to the slot buttons. Bundle Name names the whole set of presets. Both are up to 24 characters and the FoxWizard keeps them (firmware 2.8). A name is only a label. Upload fills a name from the file, and it reaches the FoxWizard when you Save to Device. Factory Reset clears every name.
 - **All Presets, Download All**: saves every saved preset on the FoxWizard to one zip, one XML file per slot, named by slot number and preset name. The zip is named after the bundle and also holds `bundle.txt` with the bundle name. The FoxWizard does not switch presets while it reads them. The preset open now is taken from the screen. Needs firmware 2.7 and 2 or more preset slots.
 - **All Presets, Upload All**: reads a zip like that and writes each file into its slot. Patchling lists the slots it will replace and asks first. Each preset takes the name in its file, and Bundle Name comes from `bundle.txt` when the zip has one. Other slots stay as they are. If the zip needs more slots than the FoxWizard has, Patchling raises Preset Slots in the same step. A file name that starts with a number is the slot, files without a number take the lowest free slots in order.

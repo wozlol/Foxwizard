@@ -73,7 +73,7 @@ constexpr uint8_t PIN_TRS_BOARD = 14; // floating (its internal pull-up): the ba
                                        // Tells the main brain whether TRS 2-6 physically exist.
 
 constexpr uint32_t DIN_BAUD = 31250;
-constexpr uint8_t HOST_FW_VERSION = 11; // 3: the host report. 4: chained hubs, hub and spare device reporting. 5: 64 endpoint slots, stack trace events. 6: 7 USB Host slots. 7: steadier TRS board pin read. 8: the link carries UMP. 9: device names, and slots held for Bluetooth devices. 10: takes a firmware update from the main brain. 11: main brain link moved to its GP26 and GP27, only the wiring changed
+constexpr uint8_t HOST_FW_VERSION = 12; // 3: the host report. 4: chained hubs, hub and spare device reporting. 5: 64 endpoint slots, stack trace events. 6: 7 USB Host slots. 7: steadier TRS board pin read. 8: the link carries UMP. 9: device names, and slots held for Bluetooth devices. 10: takes a firmware update from the main brain. 11: main brain link moved to its GP26 and GP27, only the wiring changed. 12: TinyUSB e163495, a repeated USB packet is thrown away and asked for again, a stall resets the packet numbering, neither restarts
 
 constexpr uint8_t HUB_PORTS = HOST_SLOTS; // USB Host slots, 7 from host firmware 6
 constexpr uint8_t LED_PORTS = 4;           // only the first four have a light on the board

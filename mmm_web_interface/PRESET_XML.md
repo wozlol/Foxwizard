@@ -280,7 +280,7 @@ Used by Note to Feature, CC to Feature and Launchpad buttons. `a` and `b` are 0 
 | `division` | a Division | `1/16` |
 | `octaves` | 1 to 4 | 1 |
 | `gate` | 5 to 100 percent | 50 |
-| `velocity` | `played`, `aftertouch`, or a fixed 1 to 127 | `played` |
+| `velocity` | `played`, `aftertouch`, `aftertouchLite`, or a fixed 1 to 127. `aftertouch` hits follow pad pressure and the pressure also goes out. `aftertouchLite` hits follow pad pressure and the pressure goes no further than the arp | `played` |
 | `hold`, `holdChannel`, `holdNumber` | `none` or `cc`, 1 to 16 or `any`, CC number. A held CC latches the arp | `none`, `any`, 64 |
 | `bypass` | `off` or channel 1 to 16 that skips the arp | `off` |
 | `bass` | `off` or channel 1 to 16 for the bass note | `off` |

@@ -1179,12 +1179,18 @@ body.dragging-active { overflow: hidden; }
 .presets-name-field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; font-size: 0.8rem; color: var(--text-dim); }
 .presets-name-field input { width: 100%; }
 
+/* Copy a preset: the slot numbers to copy to, eight to a row */
+.preset-copy { margin-left: 4px; }
+.copy-to-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 10px 0; }
+.copy-to-slots .preset-slot { min-width: 0; padding: 8px 0; }
+
 /* Phone width: the Preset label on its own line, the slot buttons in an even grid of 8, the name box the full width with its left edge in line with the rest of the card. */
 @media (max-width: 640px) {
   .preset-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
   .preset-row-label { grid-column: 1 / -1; margin: 0 0 2px; }
   .preset-slot { min-width: 0; padding: 8px 0; }
   .preset-name-input { grid-column: 1 / -1; width: 100%; max-width: none; min-width: 0; margin: 4px 0 0; box-sizing: border-box; }
+  .preset-copy { grid-column: 1 / -1; margin: 4px 0 0; }
 }
 
 /* ---------------------------------------------------------------------------------------------

@@ -61,6 +61,9 @@ Numbers from `./clock_check version` and `session`, the thresholds are in `DIAGN
 
 - [ ] Held notes in loops (1.90 and later): a chord into the next layer across Double, a note carried through the loop top, the JamJum into a loop.
 - [ ] Aftertouch velocity in loops (1.88 and later).
+- [x] USB Host side 12 (2.18, tested 2026-12-09): the MPK mini mk4 straight into the USB Host port, drum hard for several minutes, no restart in the badge and no stuck notes. Then the Launchpad and two hubs, since the whole TinyUSB stack moved.
+- [x] Aftertouch Lite (2.17 and 2.18, tested 2026-12-09): arp hits follow pad pressure, and no aftertouch reaches the sound module, live or from the loop.
+- [x] Learn over Bluetooth with the controller on the USB Host port (2.16, tested 2026-12-09).
 - [ ] Auto and Loop Lock with the Zoom (1.92 and later): follow, lead when its clock stops, lock back on, Restart on Clock Start. Which Zoom, and does it send Start and Stop?
 - [ ] JamJum lag and stuck notes with Bluetooth off. The aftertouch flood crash fixed in 1.113 may have been behind some of it. If it still happens, copy the host report before power cycling.
 
