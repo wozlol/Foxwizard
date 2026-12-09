@@ -169,7 +169,7 @@ export const DIVISIONS = ['1/1', '1/2D', '1/2', '1/4D', '1/2T', '1/4', '1/8D', '
 export const DEFAULT_DIVISION = 11; // 1/16
 export function defaultArp() {
   return {
-    mode: 0, division: DEFAULT_DIVISION, octaves: 1, gate: 50, velocity: 0, aftertouch: false, bypassChannel: 0, bassChannel: 0, defaultTrigger: noTrigger(), holdType: 0, holdChannel: 16, holdNumber: 64,
+    mode: 0, division: DEFAULT_DIVISION, octaves: 1, gate: 50, velocity: 0, aftertouch: false, aftertouchLite: false, bypassChannel: 0, bassChannel: 0, defaultTrigger: noTrigger(), holdType: 0, holdChannel: 16, holdNumber: 64,
     swing: 0, swingBase: 0, // 1.116: 0 off, else 51-75 percent, and 0 a 16th, 1 an 8th
     squares: Array.from({ length: ARP_SQUARES }, () => null) // { division, triggerType 0 none 1 note 2 CC, triggerChannel 0-15 16 any, triggerNumber }
   };
@@ -179,7 +179,7 @@ export function defaultArp() {
 // turns the arp off and on), follows live channel, swing percent (1.116, 0 off), then 7 division squares of (division + 1, 0 = unused, triggerType,
 // triggerChannel, triggerNumber), swing base (1.116, 0 a 16th, 1 an 8th), 3 spare.
 export function arpToBytes(a) {
-  const b = [a.mode, a.division + 1, a.octaves, a.gate, a.aftertouch ? 0 : a.velocity, a.holdType, a.holdChannel, a.holdNumber, a.aftertouch ? 1 : 0, a.bypassChannel || 0, a.bassChannel || 0, ...triggerToBytes(a.defaultTrigger), a.followsLiveChannel ? 1 : 0, swingValue(a.swing)];
+  const b = [a.mode, a.division + 1, a.octaves, a.gate, a.aftertouch ? 0 : a.velocity, a.holdType, a.holdChannel, a.holdNumber, a.aftertouch ? (a.aftertouchLite ? 2 : 1) : 0, a.bypassChannel || 0, a.bassChannel || 0, ...triggerToBytes(a.defaultTrigger), a.followsLiveChannel ? 1 : 0, swingValue(a.swing)];
   for (let k = 0; k < ARP_SQUARES; k++) {
     const sq = a.squares?.[k];
     b.push(...(sq ? [sq.division + 1, sq.triggerType, sq.triggerChannel, sq.triggerNumber] : [0, 0, 0, 0]));
@@ -313,7 +313,8 @@ export function bytesToArp(b) {
     holdType: b[5] === 2 ? 2 : 0,
     holdChannel: b[6] <= 16 ? b[6] : 16,
     holdNumber: (b[7] || 0) & 0x7F,
-    aftertouch: b[8] === 1,
+    aftertouch: b[8] === 1 || b[8] === 2,
+    aftertouchLite: b[8] === 2,
     bypassChannel: b[9] <= 16 ? b[9] : 0,
     bassChannel: b[10] <= 16 ? b[10] : 0,
     defaultTrigger: bytesToTrigger(b, 11),

@@ -117,11 +117,11 @@ constexpr uint32_t BRIGHTNESS_PREVIEW_HOLD_MS = 400;
 
 constexpr uint8_t SYSEX_MFR_ID = 0x7D;   // reserved for non-commercial/educational use
 constexpr uint8_t SYSEX_DEVICE_ID = 0x4D; // 'M'
-constexpr uint8_t PROTOCOL_VERSION = 13; // 2: 45-byte routes with port masks, GET_STATUS. 3: clock settings, LEARN. 4: 53-byte routes with feature fields, feature blocks. 5: presets. 6: Round Robin Priority order block. 7: Round Robin Velocity. 8: Bluetooth slots and device names. 9: module updates, FW_BEGIN takes a target byte. 10: Bluetooth radio switch. 11: read and write another slot's saved image. 12: preset names and the bundle name. 13: cable tester
+constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, GET_STATUS. 3: clock settings, LEARN. 4: 53-byte routes with feature fields, feature blocks. 5: presets. 6: Round Robin Priority order block. 7: Round Robin Velocity. 8: Bluetooth slots and device names. 9: module updates, FW_BEGIN takes a target byte. 10: Bluetooth radio switch. 11: read and write another slot's saved image. 12: preset names and the bundle name. 13: cable tester. 14: Aftertouch Lite
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 15;
+constexpr uint8_t FW_VERSION_MINOR = 18;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -615,7 +615,7 @@ struct ArpSettings {
   uint8_t holdType;      // 0 none, 2 CC (64 and up holds, like a sustain pedal)
   uint8_t holdChannel;   // 0-15, 16 = any
   uint8_t holdNumber;    // CC number
-  uint8_t aftertouchVelocity; // 1 = velocity follows channel pressure, ARPnMIDI's drum roll option
+  uint8_t aftertouchVelocity; // 1 = velocity follows channel pressure, ARPnMIDI's drum roll option. 2.17: 2 = Aftertouch Lite, the same, and the pressure goes no further than the arp
   uint8_t bypassChannel; // 0 off, 1-16: the held notes also play unarped on this channel
   uint8_t bassChannel;   // 0 off, 1-16: the lowest held note plays an octave down here, retriggering
   uint8_t defaultTriggerType;    // the default square's trigger, 0 none, 1 note, 2 CC: turns the arp
@@ -5921,6 +5921,12 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
         arpSettings[routes[i].arpSlot - 1].aftertouchVelocity && routeAcceptsSource(routes[i], inputDevice, channel)) {
       arps[routes[i].arpSlot - 1].pressure = kind == MK_POLY_AT ? data2 : data1;
       if (!routeLooperOff(routes[i])) pressureForLoop = true;
+      // Aftertouch Lite (2.17): the arp uses the pressure up. It doesn't go out of this route, and it counts as taken, so it doesn't
+      // fall through to the unrouted rule either. The sound module never sees it.
+      if (arpSettings[routes[i].arpSlot - 1].aftertouchVelocity == 2) {
+        matchedAny = true;
+        continue;
+      }
     }
     if (kind == MK_CC && arpHoldMatches(routes[i], inputDevice, channel, number)) {
       matchedAny = true;
@@ -6358,9 +6364,21 @@ void beginReply(uint8_t cmd) {
 
 void appendReply(uint8_t b) { if (replyLen < sizeof(replyBuf) - 1) replyBuf[replyLen++] = b; }
 
+// A port to answer later, from the top of the loop or when a note comes in. A command from a host slot (USB Host or
+// Bluetooth) keeps its slot in the top four bits, because currentHostPort will belong to whatever came in last by then.
+uint8_t replyAddress(uint8_t sourcePort) {
+  return sourcePort == DEV_HOST ? (uint8_t)((currentHostPort << 4) | DEV_HOST) : sourcePort;
+}
+
 void sendReply(uint8_t sourcePort) {
   appendReply(0xF7);
-  if (sourcePort == DEV_TRS) {
+  const uint8_t replySlot = sourcePort >> 4;
+  sourcePort &= 0x0F;
+  if (sourcePort == DEV_HOST && replySlot) {
+    UsbOutSysexAccum accum;
+    const uint8_t port = slotLinkPort(replySlot);
+    for (uint8_t i = 0; i < replyLen; ++i) linkSysexByte(accum, &port, 1, replyBuf[i]);
+  } else if (sourcePort == DEV_TRS) {
     trsSend(replyBuf, replyLen); // a protocol reply, not activity, see usbSysexByte above
   } else if (sourcePort == DEV_HOST || sourcePort == DEV_TRS2) {
     UsbOutSysexAccum accum; // reply goes back out the sidecar port the command came in on
@@ -6454,7 +6472,7 @@ void fwRelayReply(uint8_t target, const uint8_t packet[4]) {
 // A block is still on its way: the same command again (Patchling's retry) just waits for it, anything else is refused.
 bool fwRelayBusy(uint8_t sourcePort, uint8_t cmd, uint8_t blockCmd, uint16_t chunk) {
   if (!fwRelay.busy) return false;
-  if (fwRelay.block.cmd == blockCmd && (blockCmd != UPD_CMD_DATA || fwRelay.chunk == chunk)) fwRelay.sourcePort = sourcePort;
+  if (fwRelay.block.cmd == blockCmd && (blockCmd != UPD_CMD_DATA || fwRelay.chunk == chunk)) fwRelay.sourcePort = replyAddress(sourcePort);
   else sendAck(sourcePort, cmd, ACK_ERR_UPDATE, 0, fw::relay::ERR_BUSY);
   return true;
 }
@@ -6482,7 +6500,7 @@ void fwRelayBegin(uint8_t sourcePort, const uint8_t *payload, uint8_t payloadLen
   fwResetUpdate(); // this unit's own half-sent update, if there is one
   fwTarget = target;
   fwRelayLastMs = millis();
-  fwRelay.sourcePort = sourcePort;
+  fwRelay.sourcePort = replyAddress(sourcePort);
   fwRelay.checksum = checksum7(payload, payloadLen);
   fwRelay.begin(target, size, md5);
 }
@@ -6500,7 +6518,7 @@ void fwRelayData(uint8_t sourcePort, const uint8_t *payload, uint8_t payloadLen)
   const uint8_t rawLen = unpack7(payload + 2, packedLen, raw);
   if (rawLen == 0) { sendAck(sourcePort, CMD_FW_DATA, ACK_ERR_BAD_DATA, 0, idx); return; }
   fwRelayLastMs = millis();
-  fwRelay.sourcePort = sourcePort;
+  fwRelay.sourcePort = replyAddress(sourcePort);
   fwRelay.chunk = idx;
   fwRelay.checksum = checksum7(raw, rawLen);
   fwRelay.data(fwTarget, idx, raw, rawLen);
@@ -6509,7 +6527,7 @@ void fwRelayData(uint8_t sourcePort, const uint8_t *payload, uint8_t payloadLen)
 void fwRelayEnd(uint8_t sourcePort) {
   if (fwRelayBusy(sourcePort, CMD_FW_END, UPD_CMD_END, 0)) return;
   fwRelayLastMs = millis();
-  fwRelay.sourcePort = sourcePort;
+  fwRelay.sourcePort = replyAddress(sourcePort);
   fwRelay.end(fwTarget);
 }
 
@@ -6583,7 +6601,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
     case CMD_LEARN: {
       // The next Note On or CC from any input is captured, consumed, and sent back as LEARN_DATA.
       learnActive = true;
-      learnReplyPort = sourcePort;
+      learnReplyPort = replyAddress(sourcePort);
       learnUntilMs = millis() + LEARN_TIMEOUT_MS;
       break;
     }
@@ -6896,7 +6914,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
       if (presetImageJob.kind != PIMG_NONE) { sendAck(sourcePort, cmd, ACK_ERR_FULL, 0, 0); break; } // the last request is still being served
       presetImageJob.slot = payload[0];
       presetImageJob.offset = read16(payload + 1);
-      presetImageJob.port = sourcePort;
+      presetImageJob.port = replyAddress(sourcePort);
       presetImageJob.kind = PIMG_READ; // the top of the main loop reads the file and answers
       break;
     }
@@ -6906,7 +6924,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
       if (presetImageJob.kind != PIMG_NONE) { sendAck(sourcePort, cmd, ACK_ERR_FULL, 0, 0); break; }
       const uint8_t step = payload[1];
       presetImageJob.slot = payload[0];
-      presetImageJob.port = sourcePort;
+      presetImageJob.port = replyAddress(sourcePort);
       presetImageJob.len = 0;
       presetImageJob.offset = 0;
       if (step == 0 && payloadLen >= 4) {
@@ -6950,7 +6968,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
           presetNames[index][c] = ended ? 0 : b;
         }
       }
-      presetNamesWritePort = sourcePort;
+      presetNamesWritePort = replyAddress(sourcePort);
       presetNamesWritePage = payload[0];
       presetNamesWritePending = true; // the top of the main loop writes the file and acknowledges
       break;
@@ -6958,7 +6976,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
 
     case CMD_SELECT_PRESET: {
       if (payloadLen < 1 || payload[0] >= presetSlots) { sendAck(sourcePort, cmd, ACK_ERR_BAD_INDEX, 0, 0); break; }
-      presetRequestAction(2 + payload[0], sourcePort); // the swap happens at the top of the main loop, then it acknowledges
+      presetRequestAction(2 + payload[0], replyAddress(sourcePort)); // the swap happens at the top of the main loop, then it acknowledges
       break;
     }
 
@@ -6972,7 +6990,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
 
     case CMD_COMMIT: {
       commitPending = true; // serviceCommit() saves and sends the ACK, from the top of the loop
-      commitPort = sourcePort;
+      commitPort = replyAddress(sourcePort);
       break;
     }
 

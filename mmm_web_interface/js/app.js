@@ -504,7 +504,8 @@ function presetRowHtml() {
     return `<button type="button" class="btn preset-slot${i === p.active ? ' active' : ''}${used ? '' : ' empty'}" data-preset-slot="${i}" title="${escapeHtml(slotTitle(i, p))}" aria-pressed="${i === p.active}">${i + 1}</button>`;
   }).join('');
   const nameBox = presetNamesShown() ? `<input type="text" class="preset-name-input" maxlength="${PRESET_NAME_MAX_LEN}" placeholder="Preset ${p.active + 1}" value="${escapeHtml(nameAt(p.active))}" aria-label="Preset Name" data-name-index="${p.active}">` : '';
-  return `<div class="preset-row"><span class="preset-row-label">Preset</span>${buttons}${nameBox}</div>`;
+  const copy = canCopyPresets() ? '<button type="button" class="btn btn-ghost btn-tiny preset-copy" data-action="copyPresetTo" title="Copy the open preset into another slot. Right click a number to copy that one.">Copy To</button>' : '';
+  return `<div class="preset-row"><span class="preset-row-label">Preset</span>${buttons}${nameBox}${copy}</div>`;
 }
 
 // A slot button's tooltip, with the preset's name after it when it has one.
@@ -1020,20 +1021,24 @@ function renderBluetoothRow() {
   bluetoothRow.hidden = !blePresent;
   if (!blePresent || !bleInfo) { bluetoothRow.innerHTML = ''; return; }
   const i = bleInfo;
-  const devices = BLE_SLOT_ORDER.map((slot) => ({ slot, rec: bleRec(slot) })).filter((d) => d.rec?.module);
-  const usbInTheWay = [5, 6, 7].some((s) => bleRec(s)?.kind === 1 && !bleRec(s)?.module && bleRec(s)?.connected);
+  // Only Bluetooth devices are listed here. A USB device on the Bluetooth-side USB port is a USB device, shown in the routes.
+  const devices = BLE_SLOT_ORDER.map((slot) => ({ slot, rec: bleRec(slot) })).filter((d) => d.rec?.module && d.rec.kind === 2);
+  const bleConnected = devices.filter((d) => d.rec.connected).length;
+  const usbOn = (left) => BLE_SLOT_ORDER.some((s) => bleRec(s)?.kind === 1 && !!bleRec(s)?.module === left && bleRec(s)?.connected);
+  const usbPlaces = [usbOn(false) && 'USB Host 5 to 7', usbOn(true) && 'the Bluetooth-side USB port'].filter(Boolean).join(' or ');
   const full = i.free === 0 && !i.learning;
   const state = i.radioOff
     ? 'Bluetooth radio off'
     : [
-      `BLE Device: ${i.deviceConnected ? 'connected' : 'waiting for a phone or computer'}`,
-      `${i.hosts} Bluetooth device${i.hosts === 1 ? '' : 's'} connected`
+      // With the Bluetooth-side USB port as a Device, a computer on it and a Bluetooth phone or computer share one port
+      `${i.usbHost ? 'BLE Device' : 'BLE Device or USB Device'}: ${i.deviceConnected ? 'connected' : 'waiting for a phone or computer'}`,
+      `${bleConnected} Bluetooth device${bleConnected === 1 ? '' : 's'} connected`
     ].join(' · ');
   let note = '';
   if (i.radioOff) note = '<p class="ble-note">The Bluetooth radio is off. No Bluetooth devices connect and the FoxWizard is not visible to phones. Turn the radio on to use Bluetooth.</p>';
   else if (i.peripheral) note = '<p class="ble-note">Waiting for a phone or computer to connect to BLE Device. Your Bluetooth devices reconnect after a minute.</p>';
   else if (i.learning) note = '<p class="ble-note">Turn on the Bluetooth MIDI device you want to add and put it in pairing mode. It connects by itself and is remembered. This stops after a minute.</p>';
-  else if (full) note = `<p class="ble-note ble-note-warn">${usbInTheWay ? 'Every slot is taken. Unplug a USB device in USB Host 5 to 7 first, then add the Bluetooth device.' : 'Every slot has a Bluetooth device. Forget one first.'}</p>`;
+  else if (full) note = `<p class="ble-note ble-note-warn">${usbPlaces ? `Every slot is taken. Unplug a USB device from ${usbPlaces} first, then add the Bluetooth device.` : 'Every slot has a Bluetooth device. Forget one first.'}</p>`;
   bluetoothRow.innerHTML = `
     <div class="ble-row-header">
       <h2 class="ble-row-heading">BLUETOOTH</h2>
@@ -2755,7 +2760,8 @@ function arpSectionHtml(route, index) {
   let holdChannels = opt(16, a.holdChannel, 'Any');
   for (let c = 0; c < 16; c++) holdChannels += opt(c, a.holdChannel, c + 1);
   const attrs = (f) => `data-arp-field="${f}" data-arp-slot="${s}" data-route-index="${index}"`;
-  const velMode = a.aftertouch ? 2 : (a.velocity ? 1 : 0);
+  const velMode = a.aftertouch ? (a.aftertouchLite ? 3 : 2) : (a.velocity ? 1 : 0);
+  const liteOk = !device.connected || device.protocolVersion >= 14 || velMode === 3; // Aftertouch Lite, firmware 2.17
   const chOptions = (cur) => opt(0, cur, 'Off') + Array.from({ length: 16 }, (_, c) => opt(c + 1, cur, c + 1)).join('');
   const table = divisionTableHtml(a, s, index, 'Default, on/off');
   return `<div class="${featureRowClass(true)}">
@@ -2766,7 +2772,7 @@ function arpSectionHtml(route, index) {
         ${field('Gate %', `<input type="number" min="5" max="100" value="${a.gate}" ${attrs('gate')}>`)}
         ${field('Swing', `<select ${attrs('swing')}>${SWING_AMOUNTS.map(([v, l]) => opt(v, a.swing || 0, l)).join('')}</select>`)}
         ${a.swing ? field('Swing Base', `<select ${attrs('swingBase')}>${opt(0, a.swingBase || 0, '1/16')}${opt(1, a.swingBase || 0, '1/8')}</select>`) : ''}
-        ${field('Velocity', `<select ${attrs('velocityMode')}>${opt(0, velMode, 'Played')}${opt(1, velMode, 'Fixed')}${opt(2, velMode, 'Aftertouch')}</select>
+        ${field('Velocity', `<select ${attrs('velocityMode')}>${opt(0, velMode, 'Played')}${opt(1, velMode, 'Fixed')}${opt(2, velMode, 'Aftertouch')}${liteOk ? opt(3, velMode, 'Aftertouch Lite') : ''}</select>
           ${velMode === 1 ? `<input type="number" min="1" max="127" value="${a.velocity}" ${attrs('velocity')}>` : ''}`)}
         ${routeHasLiveChannel(route) ? field('&nbsp;', `<label class="switch"><input type="checkbox" ${attrs('followsLiveChannel')} ${a.followsLiveChannel ? 'checked' : ''}><span class="switch-track"><span class="switch-thumb"></span></span><span class="switch-label">Follows Live Ch Change</span></label>`) : ''}
         ${field('Bypass ch', `<select ${attrs('bypassChannel')}>${chOptions(a.bypassChannel)}</select>`)}
@@ -2995,7 +3001,8 @@ routesContainer.addEventListener('change', (e) => {
   let v = parseInt(e.target.value, 10);
   if (!a || Number.isNaN(v)) return;
   if (field === 'velocityMode') {
-    a.aftertouch = v === 2;
+    a.aftertouch = v === 2 || v === 3;
+    a.aftertouchLite = v === 3;
     a.velocity = v === 1 ? (a.velocity || 100) : 0;
   } else {
     const limits = { gate: [5, 100], velocity: [1, 127], holdNumber: [0, 127] }[field];
@@ -3455,8 +3462,9 @@ function openPresetsDialog() {
         <div class="presets-buttons">
           <button type="button" class="btn btn-ghost" data-presets-action="download">Download</button>
           <button type="button" class="btn btn-ghost" data-presets-action="upload">Upload</button>
+          ${canCopyPresets() ? '<button type="button" class="btn btn-ghost" data-presets-action="copyTo">Copy To</button>' : ''}
         </div>
-        <p class="note-hint">One XML file. Upload fills what is on screen, then click Save to Device to send it.</p>
+        <p class="note-hint">One XML file. Upload fills what is on screen, then click Save to Device to send it.${canCopyPresets() ? ' Copy To puts a copy of this preset in another slot.' : ''}</p>
       </div>
       ${allPresetsAvailable() ? `<div class="presets-section">
         <p class="presets-heading">All Presets</p>
@@ -3479,9 +3487,91 @@ function openPresetsDialog() {
     else if (action === 'upload') document.getElementById('uploadPresetInput').click();
     else if (action === 'downloadAll') downloadAllPresets();
     else if (action === 'uploadAll') document.getElementById('uploadPresetsZipInput').click();
+    else if (action === 'copyTo') openCopyPresetDialog(state.presets.active);
   }));
 }
 document.getElementById('presetsBtn').addEventListener('click', openPresetsDialog);
+
+// ============================================================================================
+// Copy a preset into another slot. Copy To (the Preset row and the Presets box) copies the open preset as it is on screen. A right
+// click on a slot number copies that slot. The copy takes the preset's name. The unit stays on the preset it is on: copying into the
+// open preset puts the copy on screen and saves it, as Upload does. Slots past the number of slots add slots up to that one.
+// ============================================================================================
+function canCopyPresets() { return noUnit() || unitCanTakeAllPresets(); }
+
+function presetSlotUsed(i) { return i < state.presets.slots && !!((state.presets.used >> i) & 1); }
+
+function openCopyPresetDialog(from) {
+  if (!canCopyPresets()) { toast('Copying presets needs FoxWizard firmware 2.7 or later', 'error'); return; }
+  if (!presetSlotUsed(from)) { toast(`Preset ${from + 1} is empty, there is nothing to copy`, 'error'); return; }
+  const open = from === state.presets.active;
+  const name = nameAt(from);
+  const buttons = Array.from({ length: PRESET_SLOTS_MAX }, (_, i) => i === from ? ''
+    : `<button type="button" class="btn preset-slot${presetSlotUsed(i) ? '' : ' empty'}${i === state.presets.active ? ' active' : ''}" data-copy-to="${i}" title="${presetSlotUsed(i) ? `Replace preset ${i + 1}${nameAt(i) ? ` (${escapeHtml(nameAt(i))})` : ''}` : `Copy into empty preset ${i + 1}`}">${i + 1}</button>`).join('');
+  openDialog(`Copy Preset ${from + 1}`, `<p>Copy preset ${from + 1}${name ? ` (${escapeHtml(name)})` : ''}${open ? ', as it is on screen,' : ''} to:</p>
+    <div class="copy-to-slots">${buttons}</div>
+    <p class="note-hint">Dashed numbers are empty. A number past the last slot adds slots up to it.</p>`, [{ label: 'Cancel', kind: 'ghost' }]);
+  dialogBody.querySelectorAll('[data-copy-to]').forEach((b) => b.addEventListener('click', () => {
+    const to = parseInt(b.dataset.copyTo, 10);
+    closeDialog();
+    if (!presetSlotUsed(to)) { copyPreset(from, to); return; }
+    const replacesOpen = to === state.presets.active;
+    openDialog(`Replace Preset ${to + 1}?`, `<p>Preset ${to + 1}${nameAt(to) ? ` (${escapeHtml(nameAt(to))})` : ''} is replaced by a copy of preset ${from + 1}.${replacesOpen ? ' It is the open preset, so the copy goes on screen and is saved.' : ''}</p>`, [
+      { label: 'Cancel', kind: 'ghost' },
+      { label: `Replace Preset ${to + 1}`, kind: 'accent', onClick: () => copyPreset(from, to) }
+    ]);
+  }));
+}
+
+async function copyPreset(from, to) {
+  const open = state.presets.active;
+  const name = nameAt(from);
+  try {
+    if (noUnit()) {
+      flushEditorToBank();
+      const xml = from === open ? serializePreset(currentPresetData()) : bank.xml[from];
+      if (!xml) throw userError(`Preset ${from + 1} is empty, there is nothing to copy`);
+      if (to >= bank.count) bank.count = to + 1;
+      setNameAt(to, name);
+      if (to === open) { applyPresetToEditor(parsePreset(xml)); flushEditorToBank(); }
+      else { bank.xml[to] = xml; bank.pending[to] = true; saveBank(); }
+      state.presets = offlinePresets();
+      renderGlobalCard();
+    } else {
+      await settleAutosave();
+      showOverlay(`Copying preset ${from + 1} to preset ${to + 1}…`);
+      const preset = from === open ? currentPresetData() : imageToPreset(await device.getPresetImage(from));
+      const entry = presetEntry(to, preset);
+      if (to + 1 > state.presets.slots) await device.setPresetSlots(to + 1);
+      if (to === open) {
+        hideOverlay();
+        applyPresetToEditor(preset);
+        if (!(await saveToDevice())) { toast(`The copy is on screen in preset ${to + 1} and not saved yet. Click Save to Device.`, 'warn'); return; }
+      } else {
+        await device.putPresetImage(to, entry.image);
+      }
+      if (presetNamesShown()) { setNameAt(to, name); await syncPresetNames(); }
+      await refreshPresets();
+      renderGlobalCard();
+    }
+    toast(to === open ? `Preset ${from + 1} copied into the open preset ${to + 1}` : `Preset ${from + 1} copied to preset ${to + 1}. Click ${to + 1} to open it.`, 'success');
+  } catch (err) {
+    toast(err.userMessage || `Could not copy preset ${from + 1} to preset ${to + 1}`, 'error');
+    if (!noUnit()) { try { await refreshPresets(); renderGlobalCard(); } catch (e) { /* the buttons stay as they were */ } }
+  } finally {
+    hideOverlay();
+  }
+}
+
+globalCard.addEventListener('click', (e) => {
+  if (e.target.closest('[data-action="copyPresetTo"]')) openCopyPresetDialog(state.presets.active);
+});
+globalCard.addEventListener('contextmenu', (e) => {
+  const button = e.target.closest('[data-preset-slot]');
+  if (!button || !canCopyPresets()) return;
+  e.preventDefault();
+  openCopyPresetDialog(parseInt(button.dataset.presetSlot, 10));
+});
 
 document.getElementById('uploadPresetInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];

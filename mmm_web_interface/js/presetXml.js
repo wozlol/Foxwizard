@@ -230,7 +230,7 @@ export function serializePreset(state) {
   lines.push(`  <scale root="${sc.root}" scale="${esc(SCALES[sc.scaleType]?.name || 'Major')}"/>`);
   lines.push('  <arps>');
   (state.arps || []).forEach((ar, s) => {
-    lines.push(`    <arp slot="${s + 1}" mode="${esc(ARP_MODES[ar.mode] || 'Up')}" division="${DIVISIONS[ar.division] || '1/16'}" octaves="${ar.octaves}" gate="${ar.gate}" velocity="${ar.aftertouch ? 'aftertouch' : (ar.velocity ? ar.velocity : 'played')}" hold="${ar.holdType ? 'cc' : 'none'}" holdChannel="${ar.holdChannel > 15 ? 'any' : ar.holdChannel + 1}" holdNumber="${ar.holdNumber}" bypass="${ar.bypassChannel || 'off'}" bass="${ar.bassChannel || 'off'}" followsLiveCh="${!!ar.followsLiveChannel}" swing="${ar.swing || 0}" swingBase="${ar.swingBase ? '1/8' : '1/16'}"${triggerAttrs(ar.defaultTrigger)}>`);
+    lines.push(`    <arp slot="${s + 1}" mode="${esc(ARP_MODES[ar.mode] || 'Up')}" division="${DIVISIONS[ar.division] || '1/16'}" octaves="${ar.octaves}" gate="${ar.gate}" velocity="${ar.aftertouch ? (ar.aftertouchLite ? 'aftertouchLite' : 'aftertouch') : (ar.velocity ? ar.velocity : 'played')}" hold="${ar.holdType ? 'cc' : 'none'}" holdChannel="${ar.holdChannel > 15 ? 'any' : ar.holdChannel + 1}" holdNumber="${ar.holdNumber}" bypass="${ar.bypassChannel || 'off'}" bass="${ar.bassChannel || 'off'}" followsLiveCh="${!!ar.followsLiveChannel}" swing="${ar.swing || 0}" swingBase="${ar.swingBase ? '1/8' : '1/16'}"${triggerAttrs(ar.defaultTrigger)}>`);
     squaresToXml(lines, ar.squares, '      ');
     lines.push('    </arp>');
   });
@@ -422,8 +422,9 @@ export function parsePreset(xmlText) {
       division: DIVISIONS.includes(el.getAttribute('division')) ? DIVISIONS.indexOf(el.getAttribute('division')) : arps[s].division,
       octaves: Math.min(4, Math.max(1, parseInt(el.getAttribute('octaves') || '1', 10) || 1)),
       gate: Math.min(100, Math.max(5, parseInt(el.getAttribute('gate') || '50', 10) || 50)),
-      velocity: vel === 'played' || vel === 'aftertouch' ? 0 : Math.min(127, Math.max(1, parseInt(vel, 10) || 100)),
-      aftertouch: vel === 'aftertouch',
+      velocity: vel === 'played' || vel === 'aftertouch' || vel === 'aftertouchLite' ? 0 : Math.min(127, Math.max(1, parseInt(vel, 10) || 100)),
+      aftertouch: vel === 'aftertouch' || vel === 'aftertouchLite',
+      aftertouchLite: vel === 'aftertouchLite',
       bypassChannel: Math.min(16, Math.max(0, parseInt(el.getAttribute('bypass') || '0', 10) || 0)),
       bassChannel: Math.min(16, Math.max(0, parseInt(el.getAttribute('bass') || '0', 10) || 0)),
       squares: squaresFromXml(el),
