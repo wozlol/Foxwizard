@@ -10,7 +10,11 @@
 const transparentImage = new Image();
 transparentImage.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-export function attachDragReorder(container, { itemSelector, onReorder }) {
+// Options: indexAttr is the item's data attribute holding its index (routeIndex by default), handleSelector is what a touch starts a
+// drag on, holdMs makes a touch wait that long before dragging, so a tap still clicks and a moved finger still scrolls, and
+// canDrag(index) and canDrop(index) say which items may be dragged and dropped on.
+export function attachDragReorder(container, { itemSelector, onReorder, indexAttr = 'routeIndex', handleSelector = '.route-drag-handle', holdMs = 0, canDrag = () => true, canDrop = () => true }) {
+  const attrName = 'data-' + indexAttr.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
   const state = {
     draggedIndex: null,
     dragOverIndex: null,
@@ -25,11 +29,13 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
 
   function indexOf(el) {
     const item = el.closest(itemSelector);
-    return item ? parseInt(item.dataset.routeIndex, 10) : null;
+    if (!item || !container.contains(item)) return null;
+    const n = parseInt(item.dataset[indexAttr], 10);
+    return Number.isNaN(n) ? null : n;
   }
 
   function elementFor(index) {
-    return container.querySelector(`${itemSelector}[data-route-index="${index}"]`);
+    return container.querySelector(`${itemSelector}[${attrName}="${index}"]`);
   }
 
   function cleanup() {
@@ -71,7 +77,7 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
     clone.style.top = rect.top + 'px';
     clone.style.left = rect.left + 'px';
     clone.style.width = rect.width + 'px';
-    clone.removeAttribute('data-route-index');
+    clone.removeAttribute(attrName);
     document.body.appendChild(clone);
     return clone;
   }
@@ -79,7 +85,7 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
   // --- Desktop (HTML5 DnD) ---------------------------------------------------------------------
   container.addEventListener('dragstart', (e) => {
     const idx = indexOf(e.target);
-    if (idx === null) return;
+    if (idx === null || !canDrag(idx) || !elementFor(idx)) return;
     if (e.dataTransfer) {
       e.dataTransfer.setDragImage(transparentImage, 0, 0);
       e.dataTransfer.effectAllowed = 'move';
@@ -97,9 +103,10 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
   });
 
   container.addEventListener('dragover', (e) => {
+    if (state.draggedIndex === null) return; // not one of ours
     e.preventDefault();
     const idx = indexOf(e.target);
-    if (idx !== null) {
+    if (idx !== null && canDrop(idx)) {
       state.dragOverIndex = idx;
       container.querySelectorAll(itemSelector).forEach((el) => el.classList.remove('drag-over'));
       elementFor(idx)?.classList.add('drag-over');
@@ -111,9 +118,10 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
   });
 
   container.addEventListener('drop', (e) => {
+    if (state.draggedIndex === null) return;
     e.preventDefault();
     const idx = indexOf(e.target);
-    if (state.draggedIndex !== null && idx !== null && idx !== state.draggedIndex) {
+    if (idx !== null && idx !== state.draggedIndex && canDrop(idx)) {
       onReorder(state.draggedIndex, idx);
       setTimeout(() => bounce(idx), 50);
     } else if (state.draggedIndex !== null) {
@@ -128,18 +136,43 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
   // -webkit-touch-callout:none (CSS) doesn't reliably stop this on every mobile browser (Android
   // Chrome in particular still fires a real contextmenu event on long-press) — blocking the event
   // itself is what actually keeps the native menu from popping up mid-drag.
+  let holdTimer = null;
+  let holdStart = null;
+  let suppressClick = false;
   container.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.route-drag-handle')) e.preventDefault();
-  });
+    if (e.target.closest(handleSelector) && (holdMs === 0 || holdStart || state.isDragging)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  // A drag that ended on a touch must not also click what it was dropped on
+  container.addEventListener('click', (e) => {
+    if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 
   container.addEventListener('touchstart', (e) => {
-    const handle = e.target.closest('.route-drag-handle');
+    const handle = e.target.closest(handleSelector);
     if (!handle) return;
     const idx = indexOf(handle);
-    if (idx === null) return;
+    if (idx === null || !canDrag(idx)) return;
     const touch = e.touches[0];
-    state.startX = touch.clientX;
-    state.startY = touch.clientY;
+    if (holdMs > 0) {
+      clearTimeout(holdTimer);
+      holdStart = { x: touch.clientX, y: touch.clientY };
+      holdTimer = setTimeout(() => { holdTimer = null; startTouchDrag(idx, holdStart.x, holdStart.y); }, holdMs);
+      return;
+    }
+    startTouchDrag(idx, touch.clientX, touch.clientY);
+  }, { passive: true });
+
+  // Before the hold ends, a finger that moves is a scroll, not a drag
+  document.addEventListener('touchmove', (e) => {
+    if (!holdTimer || !holdStart) return;
+    const t = e.touches[0];
+    if (Math.abs(t.clientX - holdStart.x) > 8 || Math.abs(t.clientY - holdStart.y) > 8) { clearTimeout(holdTimer); holdTimer = null; holdStart = null; }
+  }, { passive: true });
+
+  function startTouchDrag(idx, x, y) {
+    if (!elementFor(idx)) return; // redrawn while the finger was held
+    state.startX = x;
+    state.startY = y;
 
     state.isDragging = true;
     state.draggedIndex = idx;
@@ -154,7 +187,7 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
     const rect = state.dragElement.getBoundingClientRect();
     state.clone = makeClone(rect);
     state.dragElement.classList.add('drag-fading');
-  }, { passive: true });
+  }
 
   document.addEventListener('touchmove', (e) => {
     if (!state.isDragging || !state.clone) return;
@@ -171,7 +204,7 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
     state.clone.style.display = '';
     if (below) {
       const idx = indexOf(below);
-      if (idx !== null && idx !== state.lastOverIndex) {
+      if (idx !== null && idx !== state.lastOverIndex && canDrop(idx)) {
         state.lastOverIndex = idx;
         state.dragOverIndex = idx;
         container.querySelectorAll(itemSelector).forEach((el) => el.classList.remove('drag-over'));
@@ -181,7 +214,11 @@ export function attachDragReorder(container, { itemSelector, onReorder }) {
   }, { passive: false });
 
   function endTouchDrag() {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    holdStart = null;
     if (!state.isDragging) return;
+    if (holdMs > 0) suppressClick = true;
     if (state.draggedIndex !== null && state.dragOverIndex !== null && state.draggedIndex !== state.dragOverIndex) {
       onReorder(state.draggedIndex, state.dragOverIndex);
       setTimeout(() => bounce(state.dragOverIndex), 50);

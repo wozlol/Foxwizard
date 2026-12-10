@@ -694,7 +694,14 @@ button.connection-pill.connecting { cursor: default; transform: none; }
 .presets-section { margin-bottom: 18px; }
 .presets-section:last-child { margin-bottom: 0; }
 .presets-heading { font-family: 'Russo One', sans-serif; font-size: 0.95rem; margin: 0 0 8px; }
-.presets-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.presets-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.presets-buttons .btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; justify-content: center; }
+.presets-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.presets-heading-row .presets-heading { margin: 0; }
+.dialog-card { position: relative; }
+.dialog-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 50%; background: transparent; color: var(--text-dim); font-size: 1.5rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.dialog-close:hover { background: rgba(148, 163, 184, 0.15); color: var(--text); }
+.dialog-close[hidden], .dialog-actions[hidden] { display: none; }
 .presets-section .note-hint { margin-top: 8px; }
 
 /* ---------------------------------------------------------------------------------------------
@@ -937,6 +944,10 @@ button.connection-pill.connecting { cursor: default; transform: none; }
   100% { transform: scale(1); }
 }
 .route-card.dropping { animation: dropBounce 0.4s ease; }
+.preset-slot.drag-fading { opacity: 0.3; transition: opacity 0.3s ease; }
+.preset-slot.drag-over { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.preset-slot.dropping { animation: dropBounce 0.4s ease; }
+.preset-slot[draggable="true"] { -webkit-touch-callout: none; user-select: none; }
 
 body.dragging-active { overflow: hidden; }
 
@@ -1180,17 +1191,29 @@ body.dragging-active { overflow: hidden; }
 .presets-name-field input { width: 100%; }
 
 /* Copy a preset: the slot numbers to copy to, eight to a row */
-.preset-copy { margin-left: 4px; }
+.preset-row-head { display: contents; }
+.preset-copy { margin-left: 4px; order: 1; }
 .copy-to-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 10px 0; }
 .copy-to-slots .preset-slot { min-width: 0; padding: 8px 0; }
+.copy-to-slots .preset-slot.copy-from { opacity: 0.35; cursor: not-allowed; }
+
+/* Presets box: the 16 slots on top, 8 to a row, then the preset's name and the slot count side by side */
+.presets-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 0 0 12px; }
+.presets-grid .preset-slot { min-width: 0; padding: 8px 0; }
+/* A spot past the slot count: shaped like an empty slot, no number, more faded */
+.presets-grid .presets-grid-blank { opacity: 0.35; pointer-events: none; cursor: default; }
+.presets-switch-fields { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+.presets-switch-fields .presets-name-field { margin: 0; }
+.presets-count-field select { min-width: 72px; }
 
 /* Phone width: the Preset label on its own line, the slot buttons in an even grid of 8, the name box the full width with its left edge in line with the rest of the card. */
 @media (max-width: 640px) {
   .preset-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-  .preset-row-label { grid-column: 1 / -1; margin: 0 0 2px; }
+  .preset-row-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: 0 0 2px; }
+  .preset-row-label { margin: 0; }
   .preset-slot { min-width: 0; padding: 8px 0; }
   .preset-name-input { grid-column: 1 / -1; width: 100%; max-width: none; min-width: 0; margin: 4px 0 0; box-sizing: border-box; }
-  .preset-copy { grid-column: 1 / -1; margin: 4px 0 0; }
+  .preset-copy { margin: 0; }
 }
 
 /* ---------------------------------------------------------------------------------------------
