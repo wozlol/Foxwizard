@@ -1469,7 +1469,7 @@ function renderGlobalCard() {
 
     ${presetRowHtml()}
 
-    <div class="settings-grid">
+    <div class="settings-grid${buttonExtraFields && presetSlotsBox ? ' settings-grid-five' : ''}">
       <div class="mini-box">
         ${miniBoxMain('Button Action', `<select data-global-field="buttonAction" ${presetForced ? 'disabled title="A Preset mapping sets this"' : ''}>
           ${availableButtonActions().map((a) => `<option value="${a.value}" ${g.buttonAction === a.value ? 'selected' : ''}>${a.label}</option>`).join('')}

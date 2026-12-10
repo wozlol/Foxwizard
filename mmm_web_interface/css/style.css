@@ -967,6 +967,10 @@ body.dragging-active { overflow: hidden; }
 .empty-hint a:hover { text-decoration: underline; }
 
 .global-card .settings-grid { margin-top: 16px; }
+/* Five boxes on a wide screen: one row, the two middle ones narrower */
+@media (min-width: 900px) {
+  .global-card .settings-grid-five { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr); }
+}
 
 .toast-stack {
   position: fixed;
