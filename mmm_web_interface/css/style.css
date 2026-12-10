@@ -696,8 +696,8 @@ button.connection-pill.connecting { cursor: default; transform: none; }
 .presets-heading { font-family: 'Russo One', sans-serif; font-size: 0.95rem; margin: 0 0 8px; }
 .presets-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .presets-buttons .btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; justify-content: center; }
-.presets-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
-.presets-heading-row .presets-heading { margin: 0; }
+.presets-heading-row { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin: 0 0 8px; }
+.presets-heading-row .presets-heading { margin: 0; line-height: 1.2; }
 .dialog-card { position: relative; }
 .dialog-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 50%; background: transparent; color: var(--text-dim); font-size: 1.5rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .dialog-close:hover { background: rgba(148, 163, 184, 0.15); color: var(--text); }
@@ -1209,8 +1209,8 @@ body.dragging-active { overflow: hidden; }
 /* Phone width: the Preset label on its own line, the slot buttons in an even grid of 8, the name box the full width with its left edge in line with the rest of the card. */
 @media (max-width: 640px) {
   .preset-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-  .preset-row-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: 0 0 2px; }
-  .preset-row-label { margin: 0; }
+  .preset-row-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin: 0 0 2px; }
+  .preset-row-label { margin: 0; line-height: 1.2; }
   .preset-slot { min-width: 0; padding: 8px 0; }
   .preset-name-input { grid-column: 1 / -1; width: 100%; max-width: none; min-width: 0; margin: 4px 0 0; box-sizing: border-box; }
   .preset-copy { margin: 0; }
