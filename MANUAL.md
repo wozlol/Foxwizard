@@ -6,6 +6,10 @@ USB-C to TRS MIDI adapter and router. Onboard memory for 16 switchable presets, 
 
 NOTE: This manual covers the FoxWizard OG MkII and the Hella, listed under Editions. All the routing and performance features work on both. The Hella adds ports.
 
+## Safety
+
+To prevent overheating, do not cover the FoxWizard with blankets, pillows or clothing, or put it in any small enclosed space without ventilation while it is powered. Keep it out of direct sun, away from heat sources, and dry.
+
 ## V2 Highlights
 
 - **16 onboard presets.** Each holds its own routes (up to 60), arps, Echo, Stutter, Looper settings, mappings, Launchpad buttons, Scale and clock settings. Switch from Patchling, the front button, or a Note, CC or Launchpad button. A switch silences everything, lets go of held keys, and flashes the slot number without holding anything up. See Presets.
