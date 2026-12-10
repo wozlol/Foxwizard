@@ -967,9 +967,10 @@ body.dragging-active { overflow: hidden; }
 .empty-hint a:hover { text-decoration: underline; }
 
 .global-card .settings-grid { margin-top: 16px; }
-/* Five boxes on a wide screen: one row, the two middle ones narrower */
-@media (min-width: 900px) {
-  .global-card .settings-grid-five { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr); }
+/* Five boxes on a wide screen: one row, each box as wide as its content plus the same share of the space left over */
+@media (min-width: 1000px) {
+  .global-card .settings-grid-five { grid-template-columns: repeat(5, auto); }
+  .global-card .settings-grid-five .mini-box-label { white-space: nowrap; }
 }
 
 .toast-stack {
