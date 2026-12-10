@@ -74,6 +74,9 @@
 #include "ble_midi.h"
 #include "usb_midi_host.h"
 #include "USB.h"
+#include "esp_sleep.h"
+#include "driver/gpio.h"
+#include "soc/usb_serial_jtag_reg.h"
 #include "USBMIDI.h"
 #if FW_BENCH
 #include "USBCDC.h"
@@ -87,7 +90,7 @@ static_assert(BLE_HOSTS_MAX + 1 <= NIMBLE_MAX_CONNECTIONS, "Raise CONFIG_BT_NIMB
 // ============================================================================================
 // Constants
 // ============================================================================================
-constexpr uint8_t BT_FW_VERSION = 13;
+constexpr uint8_t BT_FW_VERSION = 16;
 constexpr uint32_t LEARN_MS = 60000;
 constexpr uint32_t PERIPHERAL_MS = 60000;
 constexpr uint32_t HEARTBEAT_MS = 500;
@@ -264,10 +267,35 @@ float ledLevel = 0;
 uint32_t ledFadeMs = 0;
 uint32_t lastLedWrite = 0xFFFFFFFF;
 
+// Sleep (module 14): with the Bluetooth radio off and nothing on the module's USB port, the module sleeps between heartbeats so it runs
+// cool. The USB port is not started until something is on it. A USB device pulls a data line high, which wakes the module at once. A
+// computer holds the lines low, which a quick test finds at each heartbeat. The button wakes it at once. The main brain holds what it
+// has for the module while the status says asleep, and sends it in the moment after each heartbeat, when the module listens.
+constexpr uint8_t PIN_USB_DM = 19;
+constexpr uint8_t PIN_USB_DP = 20;
+constexpr uint32_t SLEEP_AFTER_START_MS = 10000;    // awake this long after power on
+constexpr uint32_t SLEEP_AFTER_ACTIVITY_MS = 10000; // and after the button or a command from the main brain
+constexpr uint32_t SLEEP_LISTEN_MS = 25;            // awake this long after each heartbeat, for what the main brain held
+constexpr uint32_t SLEEP_PROBE_MS = 500;            // the computer test, USB Port on Device
+bool sleepArmed = false;      // this run may sleep: the radio is off and the USB port is not started yet
+uint8_t sleepUsbRole = 0;     // 0 host, 1 device
+uint32_t usjConf0Saved = 0;   // the USB pads as they were at power on, put back before the USB port starts
+uint32_t awakeUntilMs = 0;
+uint32_t listenUntilMs = 0;
+uint32_t lastProbeMs = 0;
+uint8_t probeHits = 0;
+bool sleepFlagSent = false;
+
 // ============================================================================================
 // Small helpers
 // ============================================================================================
 bool timerActive(uint32_t until) { return until != 0 && (int32_t)(until - millis()) > 0; }
+bool sleepQuiet() { return sleepArmed && !timerActive(awakeUntilMs); } // the status tells the main brain to hold what it has
+void stayAwake() {
+  if (!sleepArmed) return;
+  if (!timerActive(awakeUntilMs)) { statusDirty = true; lastMainFrameMs = millis(); } // the main brain talks again at once, no silence light
+  awakeUntilMs = millis() + SLEEP_AFTER_ACTIVITY_MS;
+}
 bool learning() { return timerActive(learnUntilMs); }
 bool peripheralWindow() { return timerActive(peripheralUntilMs); }
 bool addrEqual(const uint8_t *a, const uint8_t *b) { return memcmp(a, b, 6) == 0; }
@@ -370,6 +398,11 @@ void pumpLinkOut() {
 // Light
 // ============================================================================================
 void noteActivity() { activityMs = millis(); }
+// The module's USB port shows on the USB Host side's light as a host and on the main brain's USB light as a device, not on this one, which
+// is for Bluetooth. Sent at most every 50 ms.
+bool usbActivityPending = false;
+uint32_t lastUsbActivityMs = 0;
+void noteUsbActivity() { usbActivityPending = true; }
 
 void writeLed(uint8_t r, uint8_t g, uint8_t b) {
   const uint32_t packed = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
@@ -468,7 +501,7 @@ void serviceLed() {
     showColor(LED_PURPLE, (uint8_t)((uint32_t)floorLevel * tri / 1000));
     return;
   }
-  if (!FW_BENCH && lastMainFrameMs != 0 && now - lastMainFrameMs > LINK_SILENT_MS) { showColor(LED_PURPLE, (now / 150) % 2 ? 0 : floorLevel); return; }
+  if (!FW_BENCH && !sleepQuiet() && lastMainFrameMs != 0 && now - lastMainFrameMs > LINK_SILENT_MS) { showColor(LED_PURPLE, (now / 150) % 2 ? 0 : floorLevel); return; }
   if (!FW_BENCH && lastMainFrameMs == 0 && now > 3000) { showColor(LED_PURPLE, (now / 150) % 2 ? 0 : floorLevel); return; }
 
   // Activity: fades up for a second while there is traffic, and down for half a second when it stops.
@@ -991,6 +1024,7 @@ void updateFrame(const uint8_t pkt[4]) {
 void handleControl(const uint8_t pkt[4]) {
   const uint8_t type = pkt[0] & 0x0F;
   if (type == CONTROL_UPDATE) {
+    stayAwake();
     updateFrame(pkt);
   } else if (type == CONTROL_FLOW) {
     mainAskedPause = pkt[1] == 1;
@@ -1010,6 +1044,7 @@ void handleControl(const uint8_t pkt[4]) {
     lastKnownMs = millis();
   } else if (type == CONTROL_BLE_COMMAND) {
     const uint8_t value = pkt[2];
+    if (pkt[1] != BLE_CMD_ALLOW) stayAwake(); // ALLOW repeats every second, it is not a command
     switch (pkt[1]) {
       case BLE_CMD_LEARN: if (value) startLearning(); else stopLearning(); break;
       case BLE_CMD_ALLOW: allowedHosts = value > MODULE_HANDLES ? MODULE_HANDLES : value; break;
@@ -1075,6 +1110,7 @@ void pumpLinkIn() {
     bool first;
     const uint8_t port = decodeLinkWord(linkReader.frame, word, first);
     lastMainFrameMs = millis();
+    if (timerActive(listenUntilMs)) listenUntilMs = lastMainFrameMs + SLEEP_LISTEN_MS;
     if (port == LINK_PORT_CONTROL) {
       const uint8_t pkt[4] = {(uint8_t)(word >> 24), (uint8_t)(word >> 16), (uint8_t)(word >> 8), (uint8_t)word};
       handleControl(pkt);
@@ -1123,7 +1159,7 @@ void pumpBleIn() {
           const uint8_t *pkt = item->data + k;
           if ((pkt[0] & 0x0F) < 2) continue;
           if (p.announced) sendPacketToMain(peerPort(i), p.up, pkt);
-          noteActivity();
+          noteUsbActivity();
         }
         p.rx.release();
         continue;
@@ -1163,7 +1199,7 @@ void pumpBleOut() {
         midiEventPacket_t e = {(uint8_t)(pk->b[0] & 0x0F), pk->b[1], pk->b[2], pk->b[3]};
         if (!usbMidi->writePacket(&e)) break;
         if (realtime) p.outRt.pop(); else p.outNormal.pop();
-        noteActivity();
+        noteUsbActivity();
       }
       continue;
     }
@@ -1176,7 +1212,7 @@ void pumpBleOut() {
       if (n && usbmidi::send(p.usbIndex, buf, n)) {
         for (uint16_t k = 0; k < takenRt; ++k) p.outRt.pop();
         for (uint16_t k = 0; k < takenNormal; ++k) p.outNormal.pop();
-        noteActivity();
+        noteUsbActivity();
       }
       continue;
     }
@@ -1222,7 +1258,12 @@ void serviceConnections() {
     Peer &p = peers[i];
     if (p.connected && !p.announced) {
       p.announced = true;
-      flashUntilMs = millis() + CONNECT_FLASH_MS;
+      if (p.usb) { // a new USB device or computer shows white on the USB Host side's light
+        const uint8_t pkt[4] = {CONTROL_USB_ACTIVITY, 1, (uint8_t)(usbDeviceActive ? 1 : 0), 0};
+        sendToMain(LINK_PORT_CONTROL, pkt);
+      } else {
+        flashUntilMs = millis() + CONNECT_FLASH_MS;
+      }
       if (!isHostPeer(i)) peripheralUntilMs = 0; // the phone or computer got in, normal service again
       if (isHostPeer(i) && toMainRt.freeSlots(false) > 24) sendIdentity((uint8_t)i);
       statusDirty = true;
@@ -1248,15 +1289,17 @@ void serviceConnections() {
 
 void serviceControlOut() {
   const uint32_t now = millis();
+  if (sleepQuiet() != sleepFlagSent) statusDirty = true;
   if (statusDirty || now - lastBeatMs >= HEARTBEAT_MS) {
     statusDirty = false;
+    sleepFlagSent = sleepQuiet();
     lastBeatMs = now;
     uint8_t mask = 0;
     for (uint8_t h = 1; h <= MODULE_HANDLES; ++h) if (peers[h].connected && peers[h].announced) mask |= (uint8_t)(1 << (h - 1));
     const uint32_t drops = totalDrops();
     const uint8_t map[4] = {CONTROL_PORT_MAP, mask, BT_FW_VERSION, (uint8_t)(drops > 127 ? 127 : drops)};
     sendToMain(LINK_PORT_CONTROL, map);
-    const uint8_t flags = (uint8_t)((deviceConnected() ? 1 : 0) | (learning() ? 2 : 0) | (radioOn && NimBLEDevice::getScan()->isScanning() ? 4 : 0) | (peripheralWindow() ? 8 : 0) | (usbHostActive ? 16 : 0) | (radioOn ? 0 : 64));
+    const uint8_t flags = (uint8_t)((deviceConnected() ? 1 : 0) | (learning() ? 2 : 0) | (radioOn && NimBLEDevice::getScan()->isScanning() ? 4 : 0) | (peripheralWindow() ? 8 : 0) | (usbHostActive ? 16 : 0) | (radioOn ? 0 : 64) | (sleepFlagSent ? 128 : 0));
     const uint8_t st[4] = {CONTROL_BLE_STATUS, flags, hostsConnected(), boardCheckResult};
     sendToMain(LINK_PORT_CONTROL, st);
     if (clearEventsLeft) {
@@ -1264,6 +1307,12 @@ void serviceControlOut() {
       const uint8_t ev[4] = {CONTROL_BLE_EVENT, BLE_EVENT_CLEAR_ALL, 0, 0};
       sendToMain(LINK_PORT_CONTROL, ev);
     }
+  }
+  if (usbActivityPending && now - lastUsbActivityMs >= 50) {
+    usbActivityPending = false;
+    lastUsbActivityMs = now;
+    const uint8_t pkt[4] = {CONTROL_USB_ACTIVITY, 0, (uint8_t)(usbDeviceActive ? 1 : 0), 0};
+    sendToMain(LINK_PORT_CONTROL, pkt);
   }
   // Each connected host's address and name again now and then, so the main brain gets them even if the first pass was missed.
   if (now - lastIdentityMs >= IDENTITY_MS * 20) {
@@ -1273,6 +1322,90 @@ void serviceControlOut() {
       if (peers[identityPeer].connected && peers[identityPeer].announced && toMainRt.freeSlots(false) > 24) { sendIdentity(identityPeer); break; }
     }
   }
+}
+
+// ============================================================================================
+// Sleep, see sleepArmed
+// ============================================================================================
+void sleepArm() {
+  sleepUsbRole = FW_USB_HOST ? prefs.getUChar("usbrole", 0) : 1;
+  usjConf0Saved = REG_READ(USB_SERIAL_JTAG_CONF0_REG);
+  // The data lines as plain inputs. pinMode takes the pads from the USB block, the override drops its pull-up on D+. On Host, pull-downs:
+  // a device pulls a line up through 1.5 kohm. On Device, no pulls, the computer test drives D- itself.
+  pinMode(PIN_USB_DM, sleepUsbRole == 0 ? INPUT_PULLDOWN : INPUT);
+  pinMode(PIN_USB_DP, sleepUsbRole == 0 ? INPUT_PULLDOWN : INPUT);
+  REG_SET_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_PAD_PULL_OVERRIDE);
+  REG_CLR_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_DP_PULLUP | USB_SERIAL_JTAG_DM_PULLUP | USB_SERIAL_JTAG_DP_PULLDOWN | USB_SERIAL_JTAG_DM_PULLDOWN);
+  REG_CLR_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+  gpio_sleep_sel_dis((gpio_num_t)PIN_BOOT); // the pins keep these settings while asleep
+  gpio_sleep_sel_dis((gpio_num_t)PIN_USB_DM);
+  gpio_sleep_sel_dis((gpio_num_t)PIN_USB_DP);
+  sleepArmed = true;
+  awakeUntilMs = millis() + SLEEP_AFTER_START_MS;
+}
+
+// Something is on the USB port: the pads go back as they were at power on and the port starts as it always has. Awake from now on.
+void sleepDisarm() {
+  sleepArmed = false;
+  for (uint8_t pin : {PIN_USB_DM, PIN_USB_DP}) {
+    gpio_pulldown_dis((gpio_num_t)pin);
+    gpio_pullup_dis((gpio_num_t)pin);
+    gpio_set_direction((gpio_num_t)pin, GPIO_MODE_DISABLE);
+  }
+  REG_WRITE(USB_SERIAL_JTAG_CONF0_REG, usjConf0Saved);
+  startUsbRole();
+  statusDirty = true;
+}
+
+// USB Port on Device: a computer's port holds D- low through 15 kohm. D- is charged high for a moment and let go. With nothing there it stays
+// high, with a computer it falls in well under a microsecond. Two in a row count.
+bool computerOnPort() {
+  pinMode(PIN_USB_DM, OUTPUT);
+  digitalWrite(PIN_USB_DM, HIGH);
+  delayMicroseconds(5);
+  pinMode(PIN_USB_DM, INPUT);
+  delayMicroseconds(30);
+  const bool low = digitalRead(PIN_USB_DM) == LOW;
+  probeHits = low ? (uint8_t)(probeHits + 1) : 0;
+  return probeHits >= 2;
+}
+
+bool usbPortInUse() {
+  if (sleepUsbRole == 0) return digitalRead(PIN_USB_DP) == HIGH || digitalRead(PIN_USB_DM) == HIGH;
+  if (millis() - lastProbeMs < SLEEP_PROBE_MS && probeHits == 0) return false;
+  lastProbeMs = millis();
+  return computerOnPort();
+}
+
+void serviceSleep() {
+  if (!sleepArmed) return;
+  if (usbPortInUse()) { sleepDisarm(); return; }
+  if (digitalRead(PIN_BOOT) == LOW) { stayAwake(); return; }
+  const uint32_t now = millis();
+  if (timerActive(awakeUntilMs) || timerActive(listenUntilMs)) return;
+  if (buttonDown || clearFadeStartMs || radioCueStartMs || restartAtMs || updateOpen || timerActive(flashUntilMs) || ledLevel > 0) return;
+  if (boardCheckResult != BOARD_CHECK_OK) return; // its red blink needs the module awake
+  if (statusDirty || toMainRt.peek() || toMainNormal.peek() || linkTxPos < LINK_FRAME_BYTES) return;
+  const uint32_t sinceBeat = now - lastBeatMs;
+  if (sinceBeat >= HEARTBEAT_MS) return; // the heartbeat goes out first
+  linkSerial.flush();
+  esp_sleep_enable_timer_wakeup((uint64_t)(HEARTBEAT_MS - sinceBeat) * 1000ULL);
+  gpio_wakeup_enable((gpio_num_t)PIN_BOOT, GPIO_INTR_LOW_LEVEL);
+  if (sleepUsbRole == 0) {
+    gpio_wakeup_enable((gpio_num_t)PIN_USB_DM, GPIO_INTR_HIGH_LEVEL);
+    gpio_wakeup_enable((gpio_num_t)PIN_USB_DP, GPIO_INTR_HIGH_LEVEL);
+  }
+  esp_sleep_enable_gpio_wakeup();
+  esp_light_sleep_start();
+  gpio_wakeup_disable((gpio_num_t)PIN_BOOT);
+  if (sleepUsbRole == 0) {
+    gpio_wakeup_disable((gpio_num_t)PIN_USB_DM);
+    gpio_wakeup_disable((gpio_num_t)PIN_USB_DP);
+  }
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  listenUntilMs = millis() + SLEEP_LISTEN_MS; // the heartbeat goes out on this pass, then the main brain sends what it held
+  if (!listenUntilMs) listenUntilMs = 1;
+  lastProbeMs = 0; // the computer test runs on this pass too
 }
 
 // ============================================================================================
@@ -1316,7 +1449,11 @@ void setup() {
 
     xTaskCreate(connectTaskFn, "bleconn", 6144, nullptr, 1, &connectTask);
   }
-  startUsbRole(); // after Bluetooth is up, a USB host that fails then costs nothing else
+#if !FW_BENCH
+  if (!radioOn) sleepArm(); // the USB port starts when something is on it
+  else
+#endif
+    startUsbRole(); // after Bluetooth is up, a USB host that fails then costs nothing else
   ledFadeMs = millis();
 }
 
@@ -1355,6 +1492,7 @@ void loop() {
   pumpLinkOut();
   serviceLed();
   delay(1);
+  serviceSleep();
 }
 
 // arduino-esp32 3.3.x gives the Bluetooth controller's memory back at boot unless a library says Bluetooth is in use, and then

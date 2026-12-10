@@ -54,7 +54,7 @@ The Hella has Bluetooth MIDI. It hosts up to 2 Bluetooth devices and can also sh
 - **BLE Device:** the FoxWizard itself, showing up as a Bluetooth MIDI device to a phone or computer. It is one port, like the USB-C one. A computer plugged into the left USB port (set to Device, below) uses this same port.
 - **The left USB port:** switches between Host and Device with the **USB Port** setting in Patchling's Bluetooth row. As a Host it plays up to 2 USB MIDI devices, on a hub too. A third waits until one is unplugged. Use a powered hub for devices that need power. As a Device the FoxWizard shows up on a computer as a MIDI port named FoxWizard Bluetooth. It shares one port with BLE Device, so the Bluetooth row shows them together as BLE Device or USB Device. Bluetooth restarts when you change it. The port never changes role by itself.
 
-Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below.
+Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below. With Bluetooth off and nothing plugged into the left USB port, the Bluetooth side sleeps to stay cool. Plugging something in wakes it, and it works a second or two later.
 
 The Bluetooth button (the small one marked BOOT) adds and forgets Bluetooth devices, and Patchling's Bluetooth row adds them with **Add Bluetooth Device**. There is nothing to choose between host and device, the other equipment decides which role the FoxWizard takes.
 
@@ -65,7 +65,7 @@ The Bluetooth button (the small one marked BOOT) adds and forgets Bluetooth devi
 | Hold until the light turns white | Turns Bluetooth off if it is on, and on if it is off. It switches when the light turns white, and you can let go any time after that. Let go before the white and nothing changes. |
 | Hold about 10 seconds | Forgets every Bluetooth device and leaves Bluetooth on. It happens when the red fade-out starts, and you can let go any time after that. Let go before it and nothing is forgotten. |
 
-The light is off until something happens. It fades blue with Bluetooth MIDI, flashes green for a new connection and blinks blue while it is adding devices. While you hold the button it shows how far along you are:
+The light is off until something happens. It is for Bluetooth only. The left USB port shows on the other lights, see Status LEDs. It fades dark blue with Bluetooth MIDI, flashes green for a new connection and blinks blue while it is adding devices. While you hold the button it shows how far along you are:
 
 - **Green flashes:** Bluetooth is almost on.
 - **Red flashes:** Bluetooth is almost off.
@@ -90,7 +90,9 @@ USB Host devices, BLE Host devices and USB devices on the left USB port share th
 ## Status LEDs
 
 - IN LED: flashes on MIDI input activity on the TRS and DIN jacks.
-- USB LED: flashes on USB MIDI activity.
+- USB LED (green): flashes on USB MIDI activity on the FoxWizard's own USB port, and on a Hella's left USB port when USB Port is set to Device. Both are USB devices.
+- Hella, USB Host light (light blue, on the right): fades on MIDI through either USB port that is a USB host, the right USB Host port and the left USB port when USB Port is set to Host. It fades white when a device is plugged into either one.
+- Hella, Bluetooth light (dark blue, on the left, by the Bluetooth symbol): Bluetooth only, see Bluetooth.
 - OUT LED: flashes on MIDI output activity on the TRS and DIN jacks.
 - Brightness: 0-10 steps, set with the Lights knob in Patchling.
 
