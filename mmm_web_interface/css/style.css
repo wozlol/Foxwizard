@@ -924,6 +924,9 @@ button.connection-pill.connecting { cursor: default; transform: none; }
 .range-row input[type="number"] { width: 70px; }
 
 .note-hint { font-size: 0.7rem; color: var(--text-faint); margin: 2px 0 0; }
+/* The line under the mode switch: the same space below it as above it */
+.mode-toggle-wrap > .note-hint { margin-bottom: 4px; }
+@media (max-width: 640px) { .mode-toggle-wrap > .note-hint { margin-bottom: 9px; } }
 
 .route-footer { display: flex; justify-content: flex-end; margin-top: 6px; }
 
