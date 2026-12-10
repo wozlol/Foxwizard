@@ -515,6 +515,13 @@ The FoxWizard stays connected to one phone or computer at a time. Another phone 
 
 The FoxWizard may not be getting enough power. A computer or a phone may not give it enough. Plug it into a USB power adapter for the wall, or a battery pack, that is rated for more mA (milliamps). The mA number is printed on the adapter or battery, and a bigger number can supply more power.
 
-## Technical documents
+## Technical Documents
 
-You do not need any of this to use a FoxWizard. It is for people who want to build one or work on the firmware. The project is on GitHub at [github.com/wozlol/Foxwizard](https://github.com/wozlol/Foxwizard). It has the wiring, pins, flashing and recovery steps, the SysEx protocol, the preset file format, diagnostics and the MIDI 2.0 plan.
+These documents are for people who want to build a FoxWizard, change its firmware or write their own software for it. Setting up and playing a FoxWizard needs none of them. Click a name to open it.
+
+- **[README](https://github.com/wozlol/Foxwizard/blob/main/README.md)**: what the project is, the editions and the three firmwares.
+- **[Hardware](https://github.com/wozlol/Foxwizard/blob/main/HARDWARE.md)**: wiring, pins, flashing and recovery.
+- **[SysEx Protocol](https://github.com/wozlol/Foxwizard/blob/main/SYSEX_PROTOCOL.md)**: the messages Patchling and the FoxWizard send each other.
+- **[Preset File Format](https://woz.lol/fox/PRESET_XML.md)**: everything in a preset XML file, for writing one by hand or with an AI assistant.
+- **[Diagnostics](https://github.com/wozlol/Foxwizard/blob/main/DIAGNOSTICS.md)**: how to see what the FoxWizard is doing and how much room it has left, from a Mac.
+- **[MIDI 2.0 Plan](https://github.com/wozlol/Foxwizard/blob/main/MIDI_2_PLAN.md)**: what is done and what comes next for MIDI 2.0.
