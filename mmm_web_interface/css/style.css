@@ -1192,6 +1192,12 @@ body.dragging-active { overflow: hidden; }
 
 /* Copy a preset: the slot numbers to copy to, eight to a row */
 .preset-row-head { display: contents; }
+/* 15 or 16 slots: the numbers and the name box narrow a little so Copy To stays on the line */
+@media (min-width: 641px) {
+  .preset-row-many { gap: 4px; }
+  .preset-row-many .preset-slot { min-width: 34px; padding-left: 6px; padding-right: 6px; }
+  .preset-row-many .preset-name-input { min-width: 110px; }
+}
 .preset-copy { margin-left: 4px; order: 1; }
 .copy-to-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 10px 0; }
 .copy-to-slots .preset-slot { min-width: 0; padding: 8px 0; }

@@ -506,7 +506,7 @@ function presetRowHtml() {
   const nameBox = presetNamesShown() ? `<input type="text" class="preset-name-input" maxlength="${PRESET_NAME_MAX_LEN}" placeholder="Preset ${p.active + 1}" value="${escapeHtml(nameAt(p.active))}" aria-label="Preset Name" data-name-index="${p.active}">` : '';
   const copy = canCopyPresets() ? '<button type="button" class="btn btn-ghost btn-tiny preset-copy" data-action="copyPresetTo" title="Copy the open preset into another slot. Right click a number to copy that one.">Copy To &rarr;</button>' : '';
   // The label and Copy To share one head: on a phone it is the top line with Copy To at its right end, wider it dissolves into the row.
-  return `<div class="preset-row"><span class="preset-row-head"><span class="preset-row-label">Preset</span>${copy}</span>${buttons}${nameBox}</div>`;
+  return `<div class="preset-row${p.slots > 14 ? ' preset-row-many' : ''}"><span class="preset-row-head"><span class="preset-row-label">Preset</span>${copy}</span>${buttons}${nameBox}</div>`;
 }
 
 // A slot button's tooltip, with the preset's name after it when it has one.
