@@ -39,7 +39,7 @@ constexpr uint8_t CONTROL_HOST_REPORT = 5; // host -> main. byte 1 = index, 2-3 
 // Slots shared by USB Host and BLE Host (host firmware 9, Bluetooth module 1, main 2.2).
 constexpr uint8_t CONTROL_SLOT_RESERVE = 7;  // main -> host: byte 1 = USB Host slots held for a Bluetooth device, slot n is bit n-1. host -> main: the ones it is keeping free
 constexpr uint8_t CONTROL_DEVICE_NAME = 8;   // host or Bluetooth module -> main: byte 1 = chunk << 4 | slot or handle, 2-3 = two name characters, 0 ends it
-constexpr uint8_t CONTROL_BLE_STATUS = 9;    // Bluetooth module -> main: byte 1 = bit 0 BLE Device connected, 1 learning, 2 scanning, 3 peripheral window, 4 USB port is a host port, 5 unused, the port never changes role by itself, 6 Bluetooth radio is off, 2 = devices connected on its handles, 3 = board check (0 fine)
+constexpr uint8_t CONTROL_BLE_STATUS = 9;    // Bluetooth module -> main: byte 1 = bit 0 BLE Device connected, 1 learning, 2 scanning, 3 peripheral window, 4 USB port is a host port, 5 unused, the port never changes role by itself, 6 Bluetooth radio is off, 7 asleep (module 14), 2 = devices connected on its handles, 3 = board check (0 fine)
 constexpr uint8_t CONTROL_BLE_ADDRESS = 10;  // Bluetooth module -> main: byte 1 = part << 4 | handle, 2-3 = two address bytes, parts 0-2. Part 3: byte 2 = MODULE_KIND_*. A USB device's "address" is its vendor id, product id and a hash of its serial number
 constexpr uint8_t CONTROL_BLE_KNOWN = 11;    // main -> Bluetooth module: byte 1 = part << 4 | slot, 2-3 = two address bytes, parts 0-2. All zero clears the slot
 constexpr uint8_t CONTROL_BLE_COMMAND = 12;  // main -> Bluetooth module: byte 1 = BLE_CMD_*, byte 2 = its value
@@ -63,6 +63,10 @@ constexpr uint8_t NAME_CHUNKS = NAME_CHARS / 2;
 // So nothing is in flight while the module writes flash, and a block that arrives damaged is sent again. The module's own MD5 check at
 // the end covers the whole image. Byte 0 of an update frame is CONTROL_UPDATE in the low nibble and the op in the high nibble.
 constexpr uint8_t CONTROL_UPDATE = 14;
+// MIDI or a new device on the Bluetooth side's USB port (Bluetooth module 16, main 2.21, host 13). Bluetooth module -> main: byte 1 = 0 MIDI,
+// 1 a device plugged in, byte 2 = 0 the port is a USB host, 1 a USB device. Host: the main brain passes it to the USB Host side, whose light
+// fades blue or white. Device: the main brain's own USB light flashes. The Bluetooth side's own light stays for Bluetooth.
+constexpr uint8_t CONTROL_USB_ACTIVITY = 15;
 constexpr uint8_t UPD_HEAD = 1;     // main -> module: byte 1 = UPD_CMD_*, 2 = block length
 constexpr uint8_t UPD_BYTES = 2;    // main -> module: three bytes of the block, the last frame padded with zeros
 constexpr uint8_t UPD_TAIL = 3;     // main -> module: bytes 1-2 = CRC-16 (high first) of the command, length and block, 3 = UPD_CMD_*

@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 18;
+constexpr uint8_t FW_VERSION_MINOR = 21;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -436,7 +436,8 @@ uint32_t lastS3FlowSentMs = 0;
 uint32_t s3LastStatusMs = 0;
 uint8_t s3FwVersion = 0;
 uint8_t s3Mask = 0;      // BLE Host handles connected, handle h is bit h-1
-uint8_t s3Flags = 0;     // bit 0 BLE Device connected (Bluetooth or its USB device port), 1 learning, 2 scanning, 3 peripheral window, 4 USB host, 5 unused, 6 radio off
+uint8_t s3Flags = 0;     // bit 0 BLE Device connected (Bluetooth or its USB device port), 1 learning, 2 scanning, 3 peripheral window, 4 USB host, 5 unused, 6 radio off, 7 asleep (module 14)
+uint32_t s3ListenUntilMs = 0; // asleep, the module listens for a moment after each frame it sends
 uint8_t s3Hosts = 0;
 uint8_t s3BoardCheck = 0;
 bool s3WasPresent = false;
@@ -7462,6 +7463,10 @@ const char *const SLOTS_FILE = "/slots.fw";
 const char *const SLOTS_FILE_TMP = "/slots.tmp";
 
 bool s3Present() { return s3LastStatusMs != 0 && millis() - s3LastStatusMs < S3_PRESENT_MS; }
+// The module sleeps between heartbeats (Bluetooth off, nothing on its USB port). What is for it waits in the queues and goes out in the
+// moment after each frame from it, when it listens. Repeats are not sent then, and MIDI for it is dropped, nothing of it is connected.
+bool s3Asleep() { return s3Present() && (s3Flags & 0x80); }
+bool s3Listening() { return (int32_t)(s3ListenUntilMs - millis()) > 0; }
 bool bleDeviceUp() { return s3Present() && (s3Flags & 1); }
 bool s3Paused() { return s3AskedPause && millis() - s3FlowMs < FLOW_EXPIRY_MS; }
 
@@ -7479,7 +7484,7 @@ void s3Send(uint8_t port, const uint8_t pkt[4]) {
     s3RtQueue.push(f, true);
     return;
   }
-  if (!s3Present() || fwRelayQuiet(fw::relay::TARGET_BLE)) return;
+  if (!s3Present() || s3Asleep() || fwRelayQuiet(fw::relay::TARGET_BLE)) return;
   uint32_t words[4];
   const uint8_t idx = s3Index(port);
   if (idx == 0xFF) return;
@@ -7493,6 +7498,7 @@ void s3Send(uint8_t port, const uint8_t pkt[4]) {
 }
 
 void pumpS3Out() {
+  if (s3Asleep() && !s3Listening()) return;
   while (true) {
     if (s3TxPos >= LINK_FRAME_BYTES) {
       LinkFrame *next = s3RtQueue.peek();
@@ -7514,6 +7520,7 @@ void pumpS3Out() {
 
 // Asks the module to pause while received bytes pile up faster than the loop parses them.
 void serviceS3Flow() {
+  if (s3Asleep()) return;
   const int waiting = s3Serial.available();
   const bool wantPause = pausingS3 ? waiting > (int)(S3_RX_BUFFER / 4) : waiting > (int)(S3_RX_BUFFER / 2);
   if (wantPause == pausingS3 && millis() - lastS3FlowSentMs < FLOW_REPEAT_MS) return;
@@ -7730,6 +7737,9 @@ void handleS3Control(const uint8_t packet[4]) {
     fwRelayReply(fw::relay::TARGET_BLE, packet);
   } else if (type == CONTROL_BLE_EVENT) {
     if (packet[1] == BLE_EVENT_CLEAR_ALL) bleClearAll();
+  } else if (type == CONTROL_USB_ACTIVITY) {
+    if (packet[2] == 1) noteActivity(ledUsb);                    // a USB device port: the USB light, as the FoxWizard's own USB device port
+    else if (hostPresent()) linkSend(LINK_PORT_CONTROL, packet); // a USB host port: the USB Host side's light
   } else if (type == CONTROL_FLOW) {
     s3AskedPause = packet[1] == 1;
     s3FlowMs = millis();
@@ -7751,6 +7761,7 @@ void pumpS3In() {
     uint32_t word;
     bool first;
     const uint8_t port = decodeLinkWord(s3Reader.frame, word, first);
+    s3ListenUntilMs = millis() + 10; // the module listens 25 ms after its heartbeat
     if (port == LINK_PORT_CONTROL) {
       const uint8_t packet[4] = {(uint8_t)(word >> 24), (uint8_t)(word >> 16), (uint8_t)(word >> 8), (uint8_t)word};
       handleS3Control(packet);
@@ -7865,6 +7876,7 @@ void serviceBle() {
   uint8_t active = 0;
   for (uint8_t h = 1; h <= BLE_MAIN_HANDLES; ++h) if (bleHandleSlot[h] || bleWaitSlot[h]) ++active;
   const uint8_t allowed = (uint8_t)(active + bleFreeSlots());
+  if (s3Asleep()) { serviceSlotsSave(); return; } // the repeats wait until it is awake, then go out as usual
   if (allowed != bleAllowedSent || now - bleAllowMs >= 1000) {
     bleAllowedSent = allowed;
     bleAllowMs = now;

@@ -34,6 +34,7 @@
     direction) and fades back down when it stops, 1 s up and 1/2 s down, the same curve as the main
     brain's. Follows the main brain's own LED brightness knob.
   - white: the same fade, instead for a new USB device (MIDI or not) just being plugged in.
+  - both also for the Bluetooth side's USB port, which the main brain passes on (CONTROL_USB_ACTIVITY), so every USB port shows here.
   - purple, instant, no fade: shown for two flashes right after a restart caused by a USB fault, see
     Recovery in ../HARDWARE.md. Nothing to show live, a fault reboots at once.
   - purple, blinking fast: nothing heard from the main brain for over 1 second (link wiring, ground,
@@ -73,7 +74,7 @@ constexpr uint8_t PIN_TRS_BOARD = 14; // floating (its internal pull-up): the ba
                                        // Tells the main brain whether TRS 2-6 physically exist.
 
 constexpr uint32_t DIN_BAUD = 31250;
-constexpr uint8_t HOST_FW_VERSION = 12; // 3: the host report. 4: chained hubs, hub and spare device reporting. 5: 64 endpoint slots, stack trace events. 6: 7 USB Host slots. 7: steadier TRS board pin read. 8: the link carries UMP. 9: device names, and slots held for Bluetooth devices. 10: takes a firmware update from the main brain. 11: main brain link moved to its GP26 and GP27, only the wiring changed. 12: TinyUSB e163495, a repeated USB packet is thrown away and asked for again, a stall resets the packet numbering, neither restarts
+constexpr uint8_t HOST_FW_VERSION = 13; // 3: the host report. 4: chained hubs, hub and spare device reporting. 5: 64 endpoint slots, stack trace events. 6: 7 USB Host slots. 7: steadier TRS board pin read. 8: the link carries UMP. 9: device names, and slots held for Bluetooth devices. 10: takes a firmware update from the main brain. 11: main brain link moved to its GP26 and GP27, only the wiring changed. 12: TinyUSB e163495, a repeated USB packet is thrown away and asked for again, a stall resets the packet numbering, neither restarts. 13: the light also shows MIDI and new devices on the Bluetooth side's USB port
 
 constexpr uint8_t HUB_PORTS = HOST_SLOTS; // USB Host slots, 7 from host firmware 6
 constexpr uint8_t LED_PORTS = 4;           // only the first four have a light on the board
@@ -791,6 +792,8 @@ void pumpLinkIn() {
         mainFlowMs = millis();
       } else if (type == CONTROL_BRIGHTNESS) {
         ledBrightnessStep = data > 10 ? 10 : data;
+      } else if (type == CONTROL_USB_ACTIVITY) { // the Bluetooth side's USB port, so every USB port shows on this one light
+        noteStatusActivity(data ? STATUS_WHITE : STATUS_BLUE);
       } else if (type == CONTROL_UPDATE) {
         const uint8_t pkt[4] = {(uint8_t)(word >> 24), (uint8_t)(word >> 16), (uint8_t)(word >> 8), (uint8_t)word};
         updateLastMs = millis();

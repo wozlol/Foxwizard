@@ -32,6 +32,20 @@
 #endif
 #endif
 
+#if FW_S3_MODULE == FW_S3_DELUXE
+#ifndef ARDUINO_PARTITION_app3M_fat9M_16MB
+#error Tools -> Partition Scheme must be "16M Flash (3MB APP/9.9MB FATFS)". It has the two app slots an update from the main brain needs.
+#endif
+#else
+#ifndef ARDUINO_PARTITION_default
+#error Tools -> Partition Scheme must be "Default 4MB with spiffs (1.2MB APP/1.5MB SPIFFS)". It has the two app slots an update from the main brain needs, without them every update is refused.
+#endif
+#endif
+
+#if defined(CORE_DEBUG_LEVEL) && CORE_DEBUG_LEVEL != 0
+#error Tools -> Core Debug Level must be None. Debug text goes out on the link's pins and garbles the link to the main brain.
+#endif
+
 #if F_CPU != 240000000L
 #error Tools -> CPU Frequency should be 240MHz. The Bluetooth module was written for that.
 #endif

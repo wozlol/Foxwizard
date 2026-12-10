@@ -908,7 +908,10 @@ async function runModuleUpdate(key, entry = latestFirmware[key], rollBack = fals
   } catch (err) {
     if (!err.fwEndUnconfirmed) {
       const why = UPDATE_ERRORS[err.extra];
-      toast(`The ${m.label} ${rollBack ? 'roll back' : 'update'} failed${why ? `, it ${why}` : ''}. It kept its current firmware.`, 'error');
+      console.error(`${m.label} update`, err);
+      // Anything without a plain reason shows its codes, so a report can say what happened.
+      const code = why ? '' : ` (${err.status !== undefined ? `status ${err.status}, code ${err.extra}` : err.message})`;
+      toast(`The ${m.label} ${rollBack ? 'roll back' : 'update'} failed${why ? `, it ${why}` : ''}. It kept its current firmware.${code}`, 'error');
       return false;
     }
     // The module may have installed it anyway. Wait and see.

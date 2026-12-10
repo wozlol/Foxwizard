@@ -15,6 +15,10 @@
 #error Tools -> Flash Size must be a 2MB option. This chip has 2 MB of flash.
 #endif
 
+#if (FS_END - FS_START) != 1048576
+#error Tools -> Flash Size must be "2MB (Sketch: 1MB, FS: 1MB)". An update from the main brain waits in that 1 MB filesystem, with no filesystem every update is refused.
+#endif
+
 #if F_CPU != 200000000L
 #error Tools -> CPU Speed should be the default, 200 MHz. The link and the DIN ports were measured there.
 #endif
