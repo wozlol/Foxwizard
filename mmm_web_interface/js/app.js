@@ -501,11 +501,12 @@ function presetRowHtml() {
   if (!presetsShown() || p.slots < 2) return '';
   const buttons = Array.from({ length: p.slots }, (_, i) => {
     const used = (p.used >> i) & 1;
-    return `<button type="button" class="btn preset-slot${i === p.active ? ' active' : ''}${used ? '' : ' empty'}" data-preset-slot="${i}" title="${escapeHtml(slotTitle(i, p))}" aria-pressed="${i === p.active}">${i + 1}</button>`;
+    return `<button type="button" class="btn preset-slot${i === p.active ? ' active' : ''}${used ? '' : ' empty'}" data-preset-slot="${i}" title="${escapeHtml(slotTitle(i, p))}" aria-pressed="${i === p.active}"${used && canCopyPresets() ? ' draggable="true"' : ''}>${i + 1}</button>`;
   }).join('');
   const nameBox = presetNamesShown() ? `<input type="text" class="preset-name-input" maxlength="${PRESET_NAME_MAX_LEN}" placeholder="Preset ${p.active + 1}" value="${escapeHtml(nameAt(p.active))}" aria-label="Preset Name" data-name-index="${p.active}">` : '';
-  const copy = canCopyPresets() ? '<button type="button" class="btn btn-ghost btn-tiny preset-copy" data-action="copyPresetTo" title="Copy the open preset into another slot. Right click a number to copy that one.">Copy To</button>' : '';
-  return `<div class="preset-row"><span class="preset-row-label">Preset</span>${buttons}${nameBox}${copy}</div>`;
+  const copy = canCopyPresets() ? '<button type="button" class="btn btn-ghost btn-tiny preset-copy" data-action="copyPresetTo" title="Copy the open preset into another slot. Right click a number to copy that one.">Copy To &rarr;</button>' : '';
+  // The label and Copy To share one head: on a phone it is the top line with Copy To at its right end, wider it dissolves into the row.
+  return `<div class="preset-row"><span class="preset-row-head"><span class="preset-row-label">Preset</span>${copy}</span>${buttons}${nameBox}</div>`;
 }
 
 // A slot button's tooltip, with the preset's name after it when it has one.
@@ -563,8 +564,14 @@ async function settleAutosave() {
   if (dirty) await autosave();
 }
 
+// The page stays scrolled where it was when the preset changes, so the same spot of two presets can be compared.
+function keepScroll(y) {
+  requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+}
+
 async function selectPreset(slot, dropChanges) {
-  if (noUnit()) { selectOfflinePreset(slot); return; }
+  const y = window.scrollY;
+  if (noUnit()) { selectOfflinePreset(slot); keepScroll(y); return; }
   if (!presetsSupported() || slot === state.presets.active || presetSwitching) return;
   if (dirty && !dropChanges) {
     if (autosaveSwitch.checked) await settleAutosave();
@@ -574,6 +581,7 @@ async function selectPreset(slot, dropChanges) {
   try {
     await device.selectPreset(slot);
     await loadFromDevice(true);
+    keepScroll(y);
   } catch (err) {
     toast('Could not switch preset', 'error');
     await refreshPresets();
@@ -614,6 +622,8 @@ const dialogEl = document.getElementById('dialog');
 const dialogTitle = document.getElementById('dialogTitle');
 const dialogBody = document.getElementById('dialogBody');
 const dialogActions = document.getElementById('dialogActions');
+const dialogClose = document.getElementById('dialogClose');
+dialogClose.addEventListener('click', () => closeDialog());
 
 let dialogPersistent = false; // a window that can only be closed by one of its own buttons
 function closeDialog() {
@@ -628,7 +638,9 @@ function openDialog(title, bodyHtml, actions, options = {}) {
   dialogTitle.textContent = title;
   dialogBody.innerHTML = bodyHtml;
   dialogPersistent = !!options.persistent;
+  dialogClose.hidden = !options.closeX; // the X at the top right
   dialogActions.innerHTML = '';
+  dialogActions.hidden = actions.length === 0;
   for (const a of actions) {
     const el = document.createElement(a.href ? 'a' : 'button');
     el.className = `btn btn-${a.kind || 'ghost'}`;
@@ -3455,16 +3467,31 @@ function openPresetsDialog() {
   const several = presetsShown() && state.presets.slots > 1;
   const names = presetNamesShown();
   const nameField = (label, index, placeholder) => `<label class="presets-name-field"><span>${label}</span><input type="text" maxlength="${PRESET_NAME_MAX_LEN}" placeholder="${placeholder}" value="${escapeHtml(nameAt(index))}" data-name-index="${index}"></label>`;
+  // The 16 slots on top, 8 to a row, each number always in its place. Numbers past the slot count are blank spaces. A number
+  // switches preset and closes the box, and the page stays scrolled where it was, so two presets can be compared.
+  const p = state.presets;
+  const grid = presetsShown() ? `<div class="presets-section presets-switch">
+        <div class="presets-grid">${Array.from({ length: PRESET_SLOTS_MAX }, (_, i) => i < p.slots
+          ? `<button type="button" class="btn preset-slot${i === p.active ? ' active' : ''}${(p.used >> i) & 1 ? '' : ' empty'}" data-presets-switch="${i}" title="${escapeHtml(slotTitle(i, p))}" aria-pressed="${i === p.active}">${i + 1}</button>`
+          : '<span class="btn preset-slot empty presets-grid-blank" aria-hidden="true">&nbsp;</span>').join('')}</div>
+        <div class="presets-switch-fields">
+          ${names ? nameField('Preset Name', p.active, `Preset ${p.active + 1}`) : ''}
+          <label class="presets-name-field presets-count-field"><span>Preset Slots</span><select data-presets-count>${Array.from({ length: PRESET_SLOTS_MAX }, (_, i) => `<option value="${i + 1}" ${p.slots === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+        </div>
+      </div>` : '';
   openDialog('Presets', `<div class="presets-dialog">
+      ${grid}
       <div class="presets-section">
-        <p class="presets-heading">${several ? `Preset ${state.presets.active + 1}` : 'This Preset'}</p>
-        ${names ? nameField('Preset Name', state.presets.active, `Preset ${state.presets.active + 1}`) : ''}
+        <div class="presets-heading-row">
+          <p class="presets-heading">${several ? `Preset ${state.presets.active + 1}` : 'This Preset'}</p>
+          ${canCopyPresets() ? '<button type="button" class="btn btn-ghost btn-tiny presets-copy-to" data-presets-action="copyTo" title="Put a copy of this preset in another slot">Copy To &rarr;</button>' : ''}
+        </div>
+        ${names && !grid ? nameField('Preset Name', state.presets.active, `Preset ${state.presets.active + 1}`) : ''}
         <div class="presets-buttons">
           <button type="button" class="btn btn-ghost" data-presets-action="download">Download</button>
           <button type="button" class="btn btn-ghost" data-presets-action="upload">Upload</button>
-          ${canCopyPresets() ? '<button type="button" class="btn btn-ghost" data-presets-action="copyTo">Copy To</button>' : ''}
         </div>
-        <p class="note-hint">One XML file. Upload fills what is on screen, then click Save to Device to send it.${canCopyPresets() ? ' Copy To puts a copy of this preset in another slot.' : ''}</p>
+        <p class="note-hint">Download saves this preset from the screen to a file on your computer. Upload opens a file from your computer and puts it on the screen. Then click Save to Device to send it to the FoxWizard.</p>
       </div>
       ${allPresetsAvailable() ? `<div class="presets-section">
         <p class="presets-heading">All Presets</p>
@@ -3473,12 +3500,20 @@ function openPresetsDialog() {
           <button type="button" class="btn btn-ghost" data-presets-action="downloadAll">Download All</button>
           <button type="button" class="btn btn-ghost" data-presets-action="uploadAll">Upload All</button>
         </div>
-        <p class="note-hint">One zip with every saved preset, named by slot. Upload All writes each one into its slot and leaves the other slots as they are.${noUnit() ? ' With no FoxWizard connected the presets are kept in this browser, so Download All is also the backup.' : ''}</p>
+        <p class="note-hint">Download All saves every preset to one zip file on your computer. Upload All opens a zip file from your computer and puts each preset into its slot. Slots not in the zip stay as they are.${noUnit() ? ' With no FoxWizard connected the presets are kept in this browser, so Download All is also the backup.' : ''}</p>
       </div>` : ''}
-    </div>`, [{ label: 'Close', kind: 'ghost' }]);
+    </div>`, [{ label: 'Close', kind: 'ghost' }], { closeX: true });
   dialogBody.querySelectorAll('input[data-name-index]').forEach((input) => {
     input.addEventListener('change', () => commitNameInput(input));
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  });
+  dialogBody.querySelectorAll('[data-presets-switch]').forEach((btn) => btn.addEventListener('click', () => {
+    closeDialog();
+    selectPreset(parseInt(btn.dataset.presetsSwitch, 10));
+  }));
+  dialogBody.querySelector('[data-presets-count]')?.addEventListener('change', async (e) => {
+    await changePresetSlots(parseInt(e.target.value, 10));
+    if (!dialogEl.hidden) openPresetsDialog(); // the grid shows the new count
   });
   dialogBody.querySelectorAll('[data-presets-action]').forEach((btn) => btn.addEventListener('click', () => {
     closeDialog();
@@ -3506,7 +3541,9 @@ function openCopyPresetDialog(from) {
   if (!presetSlotUsed(from)) { toast(`Preset ${from + 1} is empty, there is nothing to copy`, 'error'); return; }
   const open = from === state.presets.active;
   const name = nameAt(from);
-  const buttons = Array.from({ length: PRESET_SLOTS_MAX }, (_, i) => i === from ? ''
+  // Every number keeps its place. The preset being copied shows greyed out and can't be picked.
+  const buttons = Array.from({ length: PRESET_SLOTS_MAX }, (_, i) => i === from
+    ? `<button type="button" class="btn preset-slot copy-from" disabled title="Preset ${i + 1} is the one being copied">${i + 1}</button>`
     : `<button type="button" class="btn preset-slot${presetSlotUsed(i) ? '' : ' empty'}${i === state.presets.active ? ' active' : ''}" data-copy-to="${i}" title="${presetSlotUsed(i) ? `Replace preset ${i + 1}${nameAt(i) ? ` (${escapeHtml(nameAt(i))})` : ''}` : `Copy into empty preset ${i + 1}`}">${i + 1}</button>`).join('');
   openDialog(`Copy Preset ${from + 1}`, `<p>Copy preset ${from + 1}${name ? ` (${escapeHtml(name)})` : ''}${open ? ', as it is on screen,' : ''} to:</p>
     <div class="copy-to-slots">${buttons}</div>
@@ -3565,6 +3602,94 @@ async function copyPreset(from, to) {
 
 globalCard.addEventListener('click', (e) => {
   if (e.target.closest('[data-action="copyPresetTo"]')) openCopyPresetDialog(state.presets.active);
+});
+
+// ============================================================================================
+// Drag a preset number to a new place in the row, as route cards are dragged: hold and drag on a touch screen. The presets between
+// move over by one, names with them. Each preset that moved is written into its new slot. A slot left with no preset gets the
+// factory defaults, which is what the unit plays in an empty slot, so its number shows filled. The unit follows the open preset to
+// its new number, so what plays does not change. Unsaved changes on screen are saved first.
+// ============================================================================================
+let presetsMoving = false;
+
+// Slot n of the new order holds what slot order[n] held.
+function movedOrder(count, from, to) {
+  const order = Array.from({ length: count }, (_, i) => i);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+  return order;
+}
+
+async function movePreset(from, to) {
+  if (presetsMoving || from === to || !canCopyPresets()) return;
+  const count = state.presets.slots;
+  const open = state.presets.active;
+  const order = movedOrder(count, from, to);
+  const changed = order.map((src, i) => (src !== i ? i : -1)).filter((i) => i >= 0);
+  const newOpen = order.indexOf(open);
+  const names = order.map((src) => nameAt(src));
+  presetsMoving = true;
+  try {
+    if (noUnit()) {
+      flushEditorToBank();
+      const xml = order.map((src) => bank.xml[src]);
+      for (const i of changed) {
+        if (xml[i]) { bank.xml[i] = xml[i]; bank.pending[i] = true; } else { delete bank.xml[i]; delete bank.pending[i]; }
+        setNameAt(i, names[i]);
+      }
+      saveBank();
+      showBankSlot(newOpen);
+      renderGlobalCard();
+    } else {
+      await settleAutosave();
+      if (dirty && !(await saveToDevice())) { toast('Preset not moved. Save the open preset first.', 'error'); return; }
+      showOverlay('Moving presets…');
+      // Every preset that moves is read before anything is written, so nothing is written over before it was read.
+      const images = new Map();
+      for (let k = 0; k < changed.length; k++) {
+        const i = changed[k];
+        const src = order[i];
+        setOverlayProgress(k, changed.length * 2);
+        const preset = src === open ? currentPresetData()
+          : presetSlotUsed(src) ? imageToPreset(await device.getPresetImage(src)) : emptyPresetData();
+        images.set(i, presetEntry(i, preset).image);
+      }
+      // The open slot cannot be written while it is live: the others first, then the unit moves to the open preset's new number.
+      let k = changed.length;
+      for (const i of changed) {
+        if (i === open) continue;
+        setOverlayProgress(k++, changed.length * 2);
+        await device.putPresetImage(i, images.get(i));
+      }
+      if (newOpen !== open) {
+        await device.selectPreset(newOpen);
+        await device.putPresetImage(open, images.get(open));
+      }
+      if (presetNamesShown()) {
+        for (const i of changed) setNameAt(i, names[i]);
+        await syncPresetNames();
+      }
+      hideOverlay();
+      await loadFromDevice(true);
+    }
+    toast(`Preset ${from + 1} moved to ${to + 1}`, 'success');
+  } catch (err) {
+    toast(err.userMessage || 'Could not move the presets. Some may be in their new place already, check each one.', 'error');
+    if (!noUnit()) { try { await loadFromDevice(true); } catch (e) { /* the buttons stay as they were */ } }
+  } finally {
+    hideOverlay();
+    presetsMoving = false;
+  }
+}
+
+attachDragReorder(globalCard, {
+  itemSelector: '.preset-slot',
+  indexAttr: 'presetSlot',
+  handleSelector: '.preset-slot',
+  holdMs: 400,
+  canDrag: (i) => canCopyPresets() && presetSlotUsed(i) && !presetsMoving && !presetSwitching,
+  canDrop: (i) => i < state.presets.slots,
+  onReorder: (from, to) => { movePreset(from, to); }
 });
 globalCard.addEventListener('contextmenu', (e) => {
   const button = e.target.closest('[data-preset-slot]');
