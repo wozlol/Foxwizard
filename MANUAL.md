@@ -29,7 +29,7 @@ Find your edition here. Everything in this manual applies to both editions unles
 | Edition | What it is |
 |---|---|
 | FoxWizard OG MkII | USB-C, one MIDI in and one MIDI out. Each has three ways to plug in: a 3.5mm TRS-A jack, a 3.5mm TRS-B jack and a Half-DIN port for classic DIN. |
-| Hella | The OG MkII plus a left USB port that switches between Host and Device, a right USB Host port, and Bluetooth MIDI. |
+| Hella | The OG MkII plus a left USB port that switches between Host and Device, a right USB Host port, and Bluetooth MIDI. Hosts up to 9 USB MIDI devices, if compatible, using 3 compatible hubs and enough power. Hosts up to 2 Bluetooth MIDI devices, and appears as a Bluetooth device. |
 
 **Hella Low Power Mode.** When Bluetooth is turned off and nothing is in use on the left USB port, that whole side of the Hella goes to sleep and uses about 80% less power. Plugging something into the left USB port wakes it, and it works a second or two later. Turning Bluetooth back on with the Bluetooth button or in Patchling wakes it too.
 
@@ -501,6 +501,17 @@ If the newest firmware gives you trouble, click the green badge, then **Go Back 
 
 The same steps recover a board from any firmware.
 
+## Technical Documents
+
+These documents are for people who want to build a FoxWizard, change its firmware or write their own software for it. Setting up and playing a FoxWizard needs none of them. Click a name to open it.
+
+- **[README](https://github.com/wozlol/Foxwizard/blob/main/README.md)**: what the project is, the editions and the three firmwares.
+- **[Hardware](https://github.com/wozlol/Foxwizard/blob/main/HARDWARE.md)**: wiring, pins, flashing and recovery.
+- **[SysEx Protocol](https://github.com/wozlol/Foxwizard/blob/main/SYSEX_PROTOCOL.md)**: the messages Patchling and the FoxWizard send each other.
+- **[Preset File Format](https://woz.lol/fox/PRESET_XML.md)**: everything in a preset XML file, for writing one by hand or with an AI assistant.
+- **[Diagnostics](https://github.com/wozlol/Foxwizard/blob/main/DIAGNOSTICS.md)**: how to see what the FoxWizard is doing and how much room it has left, from a Mac.
+- **[MIDI 2.0 Plan](https://github.com/wozlol/Foxwizard/blob/main/MIDI_2_PLAN.md)**: what is done and what comes next for MIDI 2.0.
+
 ## Troubleshooting
 
 ### Nothing connects over Bluetooth
@@ -519,13 +530,6 @@ The FoxWizard stays connected to one phone or computer at a time. Another phone 
 
 The FoxWizard may not be getting enough power. A computer or a phone may not give it enough. Plug it into a USB power adapter for the wall, or a battery pack, that is rated for more mA (milliamps). The mA number is printed on the adapter or battery, and a bigger number can supply more power.
 
-## Technical Documents
+### DIN Port Not Working
 
-These documents are for people who want to build a FoxWizard, change its firmware or write their own software for it. Setting up and playing a FoxWizard needs none of them. Click a name to open it.
-
-- **[README](https://github.com/wozlol/Foxwizard/blob/main/README.md)**: what the project is, the editions and the three firmwares.
-- **[Hardware](https://github.com/wozlol/Foxwizard/blob/main/HARDWARE.md)**: wiring, pins, flashing and recovery.
-- **[SysEx Protocol](https://github.com/wozlol/Foxwizard/blob/main/SYSEX_PROTOCOL.md)**: the messages Patchling and the FoxWizard send each other.
-- **[Preset File Format](https://woz.lol/fox/PRESET_XML.md)**: everything in a preset XML file, for writing one by hand or with an AI assistant.
-- **[Diagnostics](https://github.com/wozlol/Foxwizard/blob/main/DIAGNOSTICS.md)**: how to see what the FoxWizard is doing and how much room it has left, from a Mac.
-- **[MIDI 2.0 Plan](https://github.com/wozlol/Foxwizard/blob/main/MIDI_2_PLAN.md)**: what is done and what comes next for MIDI 2.0.
+The plug may be rotated wrong. Rotate it so its notch faces away from the FoxWizard.
