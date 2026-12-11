@@ -31,6 +31,8 @@ Find your edition here. Everything in this manual applies to both editions unles
 | FoxWizard OG MkII | USB-C, one MIDI in and one MIDI out. Each has three ways to plug in: a 3.5mm TRS-A jack, a 3.5mm TRS-B jack and a Half-DIN port for classic DIN. |
 | Hella | The OG MkII plus a left USB port that switches between Host and Device, a right USB Host port, and Bluetooth MIDI. |
 
+**Hella Low Power Mode.** When Bluetooth is turned off and nothing is in use on the left USB port, that whole side of the Hella goes to sleep and uses about 80% less power. Plugging something into the left USB port wakes it, and it works a second or two later. Turning Bluetooth back on with the Bluetooth button or in Patchling wakes it too.
+
 ## Connections
 
 - USB-C: a Device port. Connects to a computer or USB MIDI host.
@@ -54,7 +56,7 @@ The Hella has Bluetooth MIDI. It hosts up to 2 Bluetooth devices and can also sh
 - **BLE Device:** the FoxWizard itself, showing up as a Bluetooth MIDI device to a phone or computer. It is one port, like the USB-C one. A computer plugged into the left USB port (set to Device, below) uses this same port.
 - **The left USB port:** switches between Host and Device with the **USB Port** setting in Patchling's Bluetooth row. As a Host it plays up to 2 USB MIDI devices, on a hub too. A third waits until one is unplugged. Use a powered hub for devices that need power. As a Device the FoxWizard shows up on a computer as a MIDI port named FoxWizard Bluetooth. It shares one port with BLE Device, so the Bluetooth row shows them together as BLE Device or USB Device. Bluetooth restarts when you change it. The port never changes role by itself.
 
-Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below. With Bluetooth off and nothing plugged into the left USB port, the Bluetooth side sleeps to stay cool. Plugging something in wakes it, and it works a second or two later.
+Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below. See Hella Low Power Mode under Editions.
 
 The Bluetooth button (the small one marked BOOT) adds and forgets Bluetooth devices, and Patchling's Bluetooth row adds them with **Add Bluetooth Device**. There is nothing to choose between host and device, the other equipment decides which role the FoxWizard takes.
 
