@@ -1,5 +1,12 @@
 # FoxWizard Mini MIDI Multitool, User Manual
 
+## Quick Start
+
+1. Plug the FoxWizard's USB-C Device port into your computer, phone or tablet.
+2. Open Patchling at [woz.lol/fox](https://woz.lol/fox) in Chrome or another Chromium-based browser (Edge, Brave, Opera). On iPhone and iPad no browser has Web MIDI, the feature Patchling uses to talk to the FoxWizard, so you need a Web MIDI browser app. See [Patchling on iPhone, iPad and Android](https://woz.lol/patchling-iphone-ipad-android/).
+3. Allow MIDI access when the browser asks.
+4. Patchling connects by itself and shows Connected with the firmware version.
+
 ## Overview
 
 USB-C to TRS MIDI adapter and router. Onboard memory for 16 switchable presets, with up to 60 programmable routes each, live performance features (Arp, Scale, Auto Chord, Echo, Stutter, Looper, Launchpad, Per-Note Parameter Lock), all handled live over MIDI via a web app called Patchling.
