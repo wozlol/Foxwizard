@@ -277,6 +277,10 @@ async function copyText(text) {
 
 // sticky: stays until dismissed, with a Copy button (copying copyWith when given, else the message),
 // an OK button and an x in the corner, for things worth reading and passing on after the fact.
+// iPhone and iPad browsers have no Web MIDI. iPadOS reports itself as a Mac, so a touch Mac is an iPad.
+const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const APPLE_MOBILE_HELP = 'https://woz.lol/patchling-iphone-ipad-android/';
+
 function toast(message, kind, sticky, copyWith) {
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ` toast-${kind}` : '') + (sticky ? ' toast-sticky' : '');
@@ -1228,8 +1232,8 @@ function renderConnectionPill() {
     connectionPill.title = '';
   } else if (s === 'unsupported') {
     connectionPill.classList.add('disconnected');
-    connectionLabel.textContent = 'Web MIDI not supported — use Chrome';
-    connectionPill.title = '';
+    connectionLabel.textContent = isAppleMobile ? 'iPhone and iPad Need a Web MIDI App' : 'Web MIDI not supported. Use Chrome.';
+    connectionPill.title = isAppleMobile ? 'Click for the apps that work' : '';
   } else if (s === 'denied') {
     connectionPill.classList.add('disconnected');
     connectionLabel.textContent = 'MIDI access denied';
@@ -1277,7 +1281,8 @@ device.addEventListener('status', async (e) => {
 connectionPill.addEventListener('click', async () => {
   if (updateInProgress || connectionState === 'connecting') return;
   if (connectionState === 'unsupported') {
-    toast('Web MIDI needs Chrome or another Chromium-based browser', 'error');
+    if (isAppleMobile) window.open(APPLE_MOBILE_HELP, '_blank', 'noopener');
+    else toast('Web MIDI needs Chrome or another Chromium-based browser', 'error');
     return;
   }
   if (connectionState !== 'connected') {
