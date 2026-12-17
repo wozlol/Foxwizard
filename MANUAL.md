@@ -493,20 +493,48 @@ A Hella updates everything from the same yellow badge. One click on **Update Now
 
 ### Going back to the earlier firmware
 
-If the newest firmware gives you trouble, click the green badge, then **Go Back to** the earlier version. A Hella's Bluetooth and USB Host parts go back with it when the earlier release had its own for them. The earlier firmware may not read settings and presets saved by the newer one, so use Presets, Download All first to keep a copy. Patchling then offers the newest firmware again. The page [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/) keeps the earlier release too, along with separate files and steps for updating a Hella's USB Host port and Bluetooth by hand.
+If the newest firmware gives you trouble, click the green badge, then **Go Back to** the earlier version. A Hella's Bluetooth and USB Host parts go back with it when the earlier release had its own for them. The earlier firmware may not read settings and presets saved by the newer one, so use Presets, Download All first to keep a copy. Patchling then offers the newest firmware again. The page [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/) keeps the earlier release too. See Updating by Hand.
 
-### Firmware 1.0 (once, by hand)
+### Updating by Hand
 
-1. Download the `.uf2` firmware file from [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/).
-2. Unplug the board from USB.
-3. Short the two `FIRMWARE` pads together.
-4. While still shorted, plug the board into your computer via USB-C.
-5. A drive named `RPI-RP2` appears.
-6. Release the short.
-7. Drag the `.uf2` file onto the `RPI-RP2` drive.
-8. The board reboots automatically once the copy finishes.
+Patchling normally does every update. These steps recover a part that will not take one, for example after an update was interrupted, and update a FoxWizard on firmware 1.0. The files are on [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/), and the number in each file name is its version.
 
-The same steps recover a board from any firmware.
+#### Opening the Case
+
+1. Unplug every cable from the FoxWizard.
+2. Slide a guitar pick between the case halves on one long side, then the other, until the case pops apart.
+3. Lift the top half slowly. Wires run from the board to the DIN ports, so never pull the halves apart quickly or far.
+4. To close it, line up the halves and press them together, with no wire caught between them.
+
+#### FoxWizard, Every Edition
+
+File: `foxwizard-firmware-X.Y.uf2`.
+
+1. Open the case.
+2. Short the two `FIRMWARE` pads together on the bottom left of the board, with tweezers or a paperclip.
+3. While still shorted, plug the FoxWizard's USB-C Device port into your computer.
+4. A drive named `RPI-RP2` appears. Remove the short.
+5. Drag the `.uf2` file onto the `RPI-RP2` drive. The FoxWizard restarts by itself when the copy finishes.
+
+#### USB Host Side, Hella Only
+
+File: `foxwizard-host-N.uf2`.
+
+1. Open the case.
+2. Hold the `BOOT` button on the USB Host side, the small board behind the right USB port, and plug the right USB port into your computer. Let go of the button.
+3. A drive named `RPI-RP2` appears. Drag the `.uf2` file onto it. The USB Host side restarts by itself when the copy finishes.
+
+#### Bluetooth Side, Hella Only
+
+File: `foxwizard-bluetooth-N-full.bin`. The case stays closed.
+
+1. Unplug the FoxWizard.
+2. Hold the Bluetooth button (the small one marked `BOOT`) and plug the left USB port into your computer. Let go of the button. It shows up as a serial port, not a MIDI port.
+3. In Chrome or Edge, open [espressif.github.io/esptool-js](https://espressif.github.io/esptool-js/) and click Connect. Pick the port that appears.
+4. Set the flash address to `0x0`, choose the `.bin` file and click Program. It takes about a minute.
+5. When it says it is done, unplug it and plug it in again.
+
+The file is the whole flash, so it also repairs a Bluetooth side that does not start at all.
 
 ## Technical Documents
 
