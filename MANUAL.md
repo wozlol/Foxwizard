@@ -65,7 +65,7 @@ The Hella has Bluetooth MIDI. It hosts up to 2 Bluetooth devices and can also sh
 
 Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below. See Hella Low Power Mode under Editions.
 
-The Bluetooth button (the small one marked BOOT) adds and forgets Bluetooth devices, and Patchling's Bluetooth row adds them with **Add Bluetooth Device**. There is nothing to choose between host and device, the other equipment decides which role the FoxWizard takes.
+The Bluetooth button adds and forgets Bluetooth devices, and Patchling's Bluetooth row adds them with **Add Bluetooth Device**. There is nothing to choose between host and device, the other equipment decides which role the FoxWizard takes.
 
 | What you do | What happens |
 |---|---|
@@ -529,7 +529,7 @@ File: `foxwizard-host-N.uf2`.
 File: `foxwizard-bluetooth-N-full.bin`. The case stays closed.
 
 1. Unplug the FoxWizard.
-2. Hold the Bluetooth button (the small one marked `BOOT`) and plug the left USB port into your computer. Let go of the button. It shows up as a serial port, not a MIDI port.
+2. Hold the Bluetooth button and plug the left USB port into your computer. Let go of the button. It shows up as a serial port, not a MIDI port.
 3. In Chrome or Edge, open [espressif.github.io/esptool-js](https://espressif.github.io/esptool-js/) and click Connect. Pick the port that appears.
 4. Set the flash address to `0x0`, choose the `.bin` file and click Program. It takes about a minute.
 5. When it says it is done, unplug it and plug it in again.
