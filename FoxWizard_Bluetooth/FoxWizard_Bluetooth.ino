@@ -90,7 +90,7 @@ static_assert(BLE_HOSTS_MAX + 1 <= NIMBLE_MAX_CONNECTIONS, "Raise CONFIG_BT_NIMB
 // ============================================================================================
 // Constants
 // ============================================================================================
-constexpr uint8_t BT_FW_VERSION = 16;
+constexpr uint8_t BT_FW_VERSION = 17;
 constexpr uint32_t LEARN_MS = 60000;
 constexpr uint32_t PERIPHERAL_MS = 60000;
 constexpr uint32_t HEARTBEAT_MS = 500;
@@ -218,6 +218,8 @@ MidiQueue<LinkFrame, 512, 32> toMainNormal;
 LinkFrame linkTxFrame;
 uint8_t linkTxPos = LINK_FRAME_BYTES;
 LinkFrameReader linkReader;
+bool linkStarted = false; // the link starts on the pair the main brain is wired to, see board_config.h
+uint8_t linkHighCount = 0, linkAltHighCount = 0;
 LinkMessageReader linkMessage;
 bool mainAskedPause = false;
 uint32_t mainFlowMs = 0;
@@ -375,6 +377,7 @@ void sendPacketToMain(uint8_t port, fw::ump::UsbMidiToUmp &up, const uint8_t pkt
 bool mainPaused() { return mainAskedPause && millis() - mainFlowMs < FLOW_EXPIRY_MS; }
 
 void pumpLinkOut() {
+  if (!linkStarted) return;
   while (true) {
     if (linkTxPos >= LINK_FRAME_BYTES) {
       LinkFrame *next = toMainRt.peek();
@@ -1103,6 +1106,7 @@ void queueToPeer(Peer &p, const uint8_t pkt[4]) {
 }
 
 void pumpLinkIn() {
+  if (!linkStarted) return;
   uint16_t budget = LINK_RX_BUDGET;
   while (budget-- && linkSerial.available() > 0) {
     if (!linkReader.feed((uint8_t)linkSerial.read())) continue;
@@ -1388,7 +1392,7 @@ void serviceSleep() {
   if (statusDirty || toMainRt.peek() || toMainNormal.peek() || linkTxPos < LINK_FRAME_BYTES) return;
   const uint32_t sinceBeat = now - lastBeatMs;
   if (sinceBeat >= HEARTBEAT_MS) return; // the heartbeat goes out first
-  linkSerial.flush();
+  if (linkStarted) linkSerial.flush();
   esp_sleep_enable_timer_wakeup((uint64_t)(HEARTBEAT_MS - sinceBeat) * 1000ULL);
   gpio_wakeup_enable((gpio_num_t)PIN_BOOT, GPIO_INTR_LOW_LEVEL);
   if (sleepUsbRole == 0) {
@@ -1417,9 +1421,8 @@ void setup() {
   prefs.begin("fwbt", false);
   radioOn = FW_BENCH || prefs.getUChar("radio", 0) == 0;
 
-  linkSerial.setRxBufferSize(4096);
-  linkSerial.setTxBufferSize(1024);
-  linkSerial.begin(LINK_BAUD, SERIAL_8N1, PIN_LINK_RX, PIN_LINK_TX);
+  pinMode(PIN_LINK_RX, INPUT_PULLDOWN); // a pin with nothing on it never reads high, serviceLinkPins() starts the link
+  pinMode(PIN_LINK_ALT_RX, INPUT_PULLDOWN);
 
   boardCheckResult = boardCheckRun(dbg, MODULE_NAME, BT_FW_VERSION);
 
@@ -1480,6 +1483,7 @@ void loop() {
   }
 #endif
   serviceButton();
+  serviceLinkPins();
   pumpLinkIn();
   serviceUsb();
   serviceUsbDevice();
@@ -1493,6 +1497,21 @@ void loop() {
   serviceLed();
   delay(1);
   serviceSleep();
+}
+
+// Starts the link on the pair whose RX pin the main brain holds high for 10 loop passes in a row (about 10 ms), so a spike never
+// picks one. It waits as long as it takes, the main brain may start after this module. The pair stays until the next boot.
+void serviceLinkPins() {
+  if (linkStarted) return;
+  linkHighCount = digitalRead(PIN_LINK_RX) == HIGH ? linkHighCount + 1 : 0;
+  linkAltHighCount = digitalRead(PIN_LINK_ALT_RX) == HIGH ? linkAltHighCount + 1 : 0;
+  const bool alt = linkAltHighCount >= 10;
+  if (!alt && linkHighCount < 10) return;
+  linkStarted = true;
+  linkSerial.setRxBufferSize(4096);
+  linkSerial.setTxBufferSize(1024);
+  if (alt) linkSerial.begin(LINK_BAUD, SERIAL_8N1, PIN_LINK_ALT_RX, PIN_LINK_ALT_TX);
+  else linkSerial.begin(LINK_BAUD, SERIAL_8N1, PIN_LINK_RX, PIN_LINK_TX);
 }
 
 // arduino-esp32 3.3.x gives the Bluetooth controller's memory back at boot unless a library says Bluetooth is in use, and then

@@ -43,8 +43,12 @@ constexpr uint8_t PIN_BOOT = 0;
 
 // ---- Pins to the main brain -------------------------------------------------------------------------------------------------
 // The module's UART0 pads, which is also where the chip's own bootloader listens, so the main brain can flash it over the same two wires.
-constexpr uint8_t PIN_LINK_RX = 44; // from main brain GP15
-constexpr uint8_t PIN_LINK_TX = 43; // to main brain GP14
+constexpr uint8_t PIN_LINK_RX = 44; // from main brain GP14
+constexpr uint8_t PIN_LINK_TX = 43; // to main brain GP15
+// Or wired on GPIO13 and GPIO12, the same firmware works on either. At boot both RX pins are held low and the link starts on the pair
+// whose RX the main brain holds high (its link line idles high once it runs), until the next boot.
+constexpr uint8_t PIN_LINK_ALT_RX = 13; // from main brain GP14
+constexpr uint8_t PIN_LINK_ALT_TX = 12; // to main brain GP15
 
 // ---- The module's USB port --------------------------------------------------------------------------------------------------
 // The S3's USB port is either a USB MIDI host or a USB MIDI device, never a serial port. As a host it plays USB MIDI devices, on a hub

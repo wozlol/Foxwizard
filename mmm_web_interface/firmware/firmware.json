@@ -11,9 +11,28 @@
     "md5": "7922b9caa6ff97806786fb369bf111cc"
   },
   "bluetooth": {
-    "version": 16,
-    "bin": "foxwizard-bluetooth-16.bin",
-    "size": 733824,
-    "md5": "72c699689a589eb638e200dc9ed79de0"
+    "version": 17,
+    "bin": "foxwizard-bluetooth-17.bin",
+    "size": 734032,
+    "md5": "6caf0bbe88587d3e1f72dee56d63ef1b"
+  },
+  "previous": {
+    "major": 2,
+    "minor": 21,
+    "bin": "foxwizard-firmware-2.21.bin",
+    "size": 243284,
+    "md5": "fbe87cbbeac8862c5e8bc78e7395fb36",
+    "host": {
+      "version": 13,
+      "bin": "foxwizard-host-13.bin",
+      "size": 135100,
+      "md5": "7922b9caa6ff97806786fb369bf111cc"
+    },
+    "bluetooth": {
+      "version": 16,
+      "bin": "foxwizard-bluetooth-16.bin",
+      "size": 733824,
+      "md5": "72c699689a589eb638e200dc9ed79de0"
+    }
   }
 }

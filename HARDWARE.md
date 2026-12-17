@@ -87,8 +87,8 @@ Same as the FoxWizard, plus:
 |---|---|
 | GP27 | Link TX to host brain GP29 (PIO serial) |
 | GP26 | Link RX from host brain GP28 (PIO serial) |
-| GP14 | Link TX to the Bluetooth module's GPIO44 (PIO serial) |
-| GP15 | Link RX from the Bluetooth module's GPIO43 (PIO serial) |
+| GP14 | Link TX to the Bluetooth module's GPIO44 or GPIO13 (PIO serial) |
+| GP15 | Link RX from the Bluetooth module's GPIO43 or GPIO12 (PIO serial) |
 
 On the Deluxe the main brain also has its own pins for the host brain's SWD, see Chart 2.
 
@@ -321,7 +321,7 @@ An ESP32-S3 SuperMini or Waveshare ESP32-S3-Zero on a second link to the main br
 
 - **BLE Device:** the FoxWizard as a Bluetooth MIDI device to a phone or computer. Always advertising, link port 9, route port bit 14. A computer on the module's USB device port is a second peer on the same link port, both hear the port and both play into it, and the connected flag is up for either.
 - **Handles:** a device on the module, Bluetooth or USB, has a handle 1-4 (`MODULE_HANDLES` in `board_config.h`), link port = handle. The main brain tracks 4. Of those, `BLE_HOSTS_MAX` is 2 Bluetooth hosts, because NimBLE-Arduino allows 3 Bluetooth connections in all by default and BLE Device is one. `USB_HOSTS_MAX` is 2 USB devices on the module's own USB port, see USB port below.
-- **Link:** the host link's frames and UMP, 1,000,000 baud, on UART1 over the module's GPIO44 (RX) and GPIO43 (TX), the pads the chip's own bootloader listens on. Main brain GP14 (TX) and GP15 (RX).
+- **Link:** the host link's frames and UMP, 1,000,000 baud, on UART1 over the module's GPIO44 (RX) and GPIO43 (TX), the pads the chip's own bootloader listens on, or over GPIO13 (RX) and GPIO12 (TX). Main brain GP14 (TX) and GP15 (RX). One firmware works on either pair (module 17): at boot both RX pins are held low and the link starts on the pair whose RX the main brain holds high for about 10 ms, waiting as long as it takes. The pair stays until the next boot.
 - **Light:** the module's own WS2812, `FW_S3_MODULE` in `board_config.h` picks the SuperMini (GPIO48) or the Zero (GPIO21).
 - **Timing:** Bluetooth adds up to one connection interval, 7.5 to 15 ms, to a message.
 - **Radio:** Patchling's Bluetooth Radio (`clock_check bleaction radio on|off`) saves `radio` in the module's flash and restarts it. With the radio off the module never starts Bluetooth: no advertising, scanning or adding, and a tap does nothing. Its USB port and devices carry on. The button's 3 s hold makes the same switch. Status flag bit 6 is up and GET_SLOTS reports it.
@@ -395,14 +395,14 @@ The FoxWizard, an RP2040-Zero as the USB host module and an ESP32-S3 SuperMini a
 
 | Wire | FoxWizard (main brain) | S3 SuperMini (Bluetooth module) | RP2040-Zero (USB host module) |
 |---|---|---|---|
-| Bluetooth link, out of the FoxWizard | GP14 | RX | |
-| Bluetooth link, into the FoxWizard | GP15 | TX | |
+| Bluetooth link, out of the FoxWizard | GP14 | RX (44) or 13 | |
+| Bluetooth link, into the FoxWizard | GP15 | TX (43) or 12 | |
 | USB host link, out of the FoxWizard | GP27 | | GP29 |
 | USB host link, into the FoxWizard | GP26 | | GP28 |
 
 Both modules are updated from Patchling through the FoxWizard over the link wires, see Module updates. The RP2040-Zero and the SuperMini are each rescued with their own BOOT button and USB-C, neither has debug pads. The main brain is always reachable over its USB-C and firmware pads.
 
-TX and RX cross, a wire from one board's output goes to the other board's input. If the S3 board prints 43 and 44 or IO43 and IO44 instead of TX and RX, RX is 44 and TX is 43.
+TX and RX cross, a wire from one board's output goes to the other board's input. If the S3 board prints 43 and 44 or IO43 and IO44 instead of TX and RX, RX is 44 and TX is 43. On the 13 and 12 wiring, 13 goes to GP14 and 12 to GP15. Use one pair, never both.
 
 The Hella is the OG with an RP2040-Zero and an S3 SuperMini. The Deluxe is the one new PCB with both modules' circuits.
 
