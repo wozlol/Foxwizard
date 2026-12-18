@@ -561,6 +561,12 @@ A Bluetooth instrument usually stays connected to one phone or computer at a tim
 
 The FoxWizard stays connected to one phone or computer at a time. Another phone or computer, even one in another room, may already be connected to it. Look at every phone and computer you own and tell each one to Forget the FoxWizard in its Bluetooth settings. Then connect the one you want.
 
+If it shows as connected in the phone's Bluetooth settings but the app does not see it, Forget the FoxWizard there, close the app, and connect again from inside the app.
+
+### Patchling Does Not Connect on iPhone or iPad
+
+Safari and the other iPhone and iPad browsers cannot talk to MIDI devices. Open Patchling in a Web MIDI browser app, see [Patchling on iPhone, iPad and Android](https://woz.lol/patchling-iphone-ipad-android/).
+
 ### A USB device does not work on a USB Host port
 
 The FoxWizard may not be getting enough power. A computer or a phone may not give it enough. Plug it into a USB power adapter for the wall, or a battery pack, that is rated for more mA (milliamps). The mA number is printed on the adapter or battery, and a bigger number can supply more power.
