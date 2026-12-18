@@ -646,6 +646,11 @@ export class DeviceLink extends EventTarget {
       this.emit('note', { note: data[1], on: type === 0x90 && data[2] > 0, channel: data[0] & 0x0F });
       return;
     }
+    // All Sound Off (120) and All Notes Off (123), as Panic sends: every note on that channel ends.
+    if (type === 0xB0 && data.length >= 3 && (data[1] === 120 || data[1] === 123)) {
+      this.emit('allNotesOff', { channel: data[0] & 0x0F });
+      return;
+    }
     if (data[0] !== 0xF0 || data[1] !== MFR_ID || data[2] !== DEVICE_ID) return;
     const cmd = data[3];
     const payload = Array.from(data.slice(4, data.length - 1)); // strip F0 7D 4D cmd ... F7
