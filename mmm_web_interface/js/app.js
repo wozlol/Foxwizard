@@ -1761,7 +1761,8 @@ function scalePitchClasses() {
   return new Set(steps.map((s) => (s + state.scale.root) % 12));
 }
 
-// Held notes from the FoxWizard's USB output, note number -> count.
+// Held notes from the FoxWizard's USB output, note number -> the channels holding it. As on a synth, a Note Off ends the note on
+// its channel however many Note Ons came before it, so a loop that plays the same key twice never leaves it drawn down.
 const liveNotes = new Map();
 
 // Both graphics share one viewBox height and one top line (GRAPHIC_TOP), so at the same rendered
@@ -1916,11 +1917,21 @@ function queueScaleGraphics() {
 }
 
 device.addEventListener('note', (e) => {
-  const { note, on } = e.detail;
-  const count = liveNotes.get(note) || 0;
-  if (on) liveNotes.set(note, count + 1);
-  else if (count > 1) liveNotes.set(note, count - 1);
+  const { note, on, channel } = e.detail;
+  const channels = liveNotes.get(note) || new Set();
+  if (on) channels.add(channel);
+  else channels.delete(channel);
+  if (channels.size) liveNotes.set(note, channels);
   else liveNotes.delete(note);
+  queueScaleGraphics();
+});
+
+device.addEventListener('allNotesOff', (e) => {
+  const { channel } = e.detail;
+  for (const [note, channels] of liveNotes) {
+    channels.delete(channel);
+    if (!channels.size) liveNotes.delete(note);
+  }
   queueScaleGraphics();
 });
 
