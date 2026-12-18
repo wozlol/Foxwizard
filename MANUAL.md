@@ -561,7 +561,7 @@ A Bluetooth instrument usually stays connected to one phone or computer at a tim
 
 The FoxWizard stays connected to one phone or computer at a time. Another phone or computer, even one in another room, may already be connected to it. Look at every phone and computer you own and tell each one to Forget the FoxWizard in its Bluetooth settings. Then connect the one you want.
 
-If it shows as connected in the phone's Bluetooth settings but the app does not see it, Forget the FoxWizard there, close the app, and connect again from inside the app.
+If it shows as connected in the phone's Bluetooth settings but the app does not see it, tap FoxWizard in those settings and select Forget This Device. Then close the app and connect again from inside the app.
 
 ### Patchling Does Not Connect on iPhone or iPad
 
