@@ -1482,7 +1482,7 @@ function renderGlobalCard() {
         ${miniBoxMain('Button Action', `<select data-global-field="buttonAction" ${presetForced ? 'disabled title="A Preset mapping sets this"' : ''}>
           ${availableButtonActions().map((a) => `<option value="${a.value}" ${g.buttonAction === a.value ? 'selected' : ''}>${a.label}</option>`).join('')}
         </select>`)}
-        ${presetForced ? '<p class="note-hint">Set by a Preset mapping.</p>' : ''}
+        ${presetForced ? '<p class="note-hint">Stays Preset while there are 2 or more presets and a Note, CC or Launchpad button is set to Preset.</p>' : ''}
       </div>
       ${buttonExtraFields}
       ${presetSlotsBox}
