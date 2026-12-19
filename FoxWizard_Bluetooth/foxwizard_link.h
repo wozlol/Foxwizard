@@ -45,6 +45,7 @@ constexpr uint8_t CONTROL_BLE_KNOWN = 11;    // main -> Bluetooth module: byte 1
 constexpr uint8_t CONTROL_BLE_COMMAND = 12;  // main -> Bluetooth module: byte 1 = BLE_CMD_*, byte 2 = its value
 constexpr uint8_t CONTROL_BLE_EVENT = 13;    // Bluetooth module -> main: byte 1 = BLE_EVENT_*
 constexpr uint8_t BLE_EVENT_CLEAR_ALL = 1;   // the button was held 10 seconds: forget every Bluetooth device
+constexpr uint8_t BLE_EVENT_REPLACED = 2;    // module 18: byte 2 = the handle it dropped and forgot to make room for a new device while adding
 constexpr uint8_t BLE_CMD_LEARN = 1;         // value 1 starts learning (scan, connect and remember compatible devices), 0 stops it
 constexpr uint8_t BLE_CMD_ALLOW = 2;         // value = devices (Bluetooth or USB) it may have connected at once, 0 to 8
 constexpr uint8_t BLE_CMD_DISCONNECT = 3;    // value = handle

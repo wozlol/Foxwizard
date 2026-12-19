@@ -70,11 +70,11 @@ The Bluetooth button adds and forgets Bluetooth devices, and Patchling's Bluetoo
 | What you do | What happens |
 |---|---|
 | Power on | Bluetooth devices you added before reconnect on their own. |
-| Tap (let go within 1 second) | Adds devices for a minute, and the light blinks blue. Nothing that is connected is dropped. A phone or computer can connect to BLE Device, and the FoxWizard connects to Bluetooth MIDI devices that are on and in pairing mode, up to the room there is. Each one is remembered when it connects. Tap again to stop early. |
+| Tap (let go within 1 second) | Pairs one device, and the light blinks blue for up to a minute. A phone or computer can connect to BLE Device, or the FoxWizard connects to a Bluetooth MIDI device that is on and in pairing mode. It stops when one connects, and the device is remembered. With 2 Bluetooth devices already connected, the new one takes the place of the one that connected longest ago, which is forgotten. Tap again to stop early. |
 | Hold until the light turns white | Turns Bluetooth off if it is on, and on if it is off. It switches when the light turns white, and you can let go any time after that. Let go before the white and nothing changes. |
 | Hold about 10 seconds | Forgets every Bluetooth device and leaves Bluetooth on. It happens when the red fade-out starts, and you can let go any time after that. Let go before it and nothing is forgotten. |
 
-The light is off until something happens. It is for Bluetooth only. The left USB port shows on the other lights, see Status LEDs. It fades dark blue with Bluetooth MIDI, flashes green for a new connection and blinks blue while it is adding devices. While you hold the button it shows how far along you are:
+The light is off until something happens. It is for Bluetooth only. The left USB port shows on the other lights, see Status LEDs. It fades dark blue with Bluetooth MIDI, flashes green for a new connection and blinks blue while it is pairing. While you hold the button it shows how far along you are:
 
 - **Green flashes:** Bluetooth is almost on.
 - **Red flashes:** Bluetooth is almost off.

@@ -90,7 +90,7 @@ static_assert(BLE_HOSTS_MAX + 1 <= NIMBLE_MAX_CONNECTIONS, "Raise CONFIG_BT_NIMB
 // ============================================================================================
 // Constants
 // ============================================================================================
-constexpr uint8_t BT_FW_VERSION = 17;
+constexpr uint8_t BT_FW_VERSION = 18;
 constexpr uint32_t LEARN_MS = 60000;
 constexpr uint32_t PERIPHERAL_MS = 60000;
 constexpr uint32_t HEARTBEAT_MS = 500;
@@ -264,6 +264,11 @@ uint32_t clearFadeStartMs = 0;    // the red fade-out that says everything was f
 uint32_t radioCueStartMs = 0;     // the white fade that says the radio switched, it finishes even if the button is let go
 bool radioCueToOn = false;        // that fade is the radio coming on (fading in) and not going off (fading out)
 uint32_t flashUntilMs = 0;
+// Adding with Bluetooth full (module 18): a new device takes the place of the connected one that connected longest ago.
+uint32_t peerSeq[PEER_COUNT];     // when each one connected, in connections, there is no clock
+uint32_t peerSeqNext = 0;
+volatile bool replaceWanted = false; // set by the scan, acted on in loop()
+uint32_t replaceMs = 0;
 uint32_t activityMs = 0;
 float ledLevel = 0;
 uint32_t ledFadeMs = 0;
@@ -569,6 +574,7 @@ class HostScanCallbacks : public NimBLEScanCallbacks {
     if (hostByAddress(a)) return;
     if (refusedMs && millis() - refusedMs < REFUSED_MS && addrEqual(refusedAddr, a)) return;
     if (!learning() && !isKnown(a)) return;
+    if (learning() && !isKnown(a) && bleHostsConnected() >= BLE_HOSTS_MAX) { replaceWanted = true; return; } // loop() makes room
     bool take = false;
     portENTER_CRITICAL(&stateMux);
     if (!connecting && hostsConnected() < allowedHosts && bleHostsConnected() < BLE_HOSTS_MAX && !peripheralWindow()) {
@@ -1257,11 +1263,34 @@ void sendIdentity(uint8_t h) {
   }
 }
 
+// Adding found a new device with Bluetooth full: the Bluetooth device that connected longest ago is dropped and forgotten, here and
+// by the main brain, and the next scan connects the new one. Once per 3 s, so one scan burst drops one device.
+void serviceReplace() {
+  if (!replaceWanted) return;
+  replaceWanted = false;
+  if (!learning() || millis() - replaceMs < 3000 || bleHostsConnected() < BLE_HOSTS_MAX) return;
+  uint8_t oldest = 0;
+  for (uint8_t h = 1; h <= MODULE_HANDLES; ++h)
+    if (peers[h].connected && !peers[h].usb && (!oldest || peerSeq[h] < peerSeq[oldest])) oldest = h;
+  if (!oldest) return;
+  replaceMs = millis();
+  for (uint8_t s = 1; s <= BLE_HANDLES; ++s) if (addrEqual(knownAddr[s], peers[oldest].addr)) knownValid[s] = false;
+  memcpy(refusedAddr, peers[oldest].addr, 6); // so it does not come straight back while adding
+  refusedMs = millis();
+  // Once, ahead of the disconnect, so the main brain still has the handle on that device. A repeat could reach it after a new
+  // device took the same handle.
+  const uint8_t ev[4] = {CONTROL_BLE_EVENT, BLE_EVENT_REPLACED, oldest, 0};
+  sendToMain(LINK_PORT_CONTROL, ev);
+  disconnectHost(oldest);
+}
+
 void serviceConnections() {
   for (uint8_t i = 0; i < PEER_COUNT; ++i) {
     Peer &p = peers[i];
     if (p.connected && !p.announced) {
       p.announced = true;
+      peerSeq[i] = ++peerSeqNext;
+      if (learning() && !p.usb) stopLearning(); // adding ends when it finds a device, or a phone or computer connects
       if (p.usb) { // a new USB device or computer shows white on the USB Host side's light
         const uint8_t pkt[4] = {CONTROL_USB_ACTIVITY, 1, (uint8_t)(usbDeviceActive ? 1 : 0), 0};
         sendToMain(LINK_PORT_CONTROL, pkt);
@@ -1487,6 +1516,7 @@ void loop() {
   pumpLinkIn();
   serviceUsb();
   serviceUsbDevice();
+  serviceReplace();
   serviceConnections();
   pumpBleIn();
   pumpBleOut();
