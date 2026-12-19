@@ -294,6 +294,7 @@ Up to 16 Notes and 16 CCs, each set to an action, with Learn. The same action li
 | Looper | any looper action, see Looper |
 | Tap Tempo, Panic, Clear P-Locks | |
 | Preset | Next, Previous, or Slot 1 to 16, see Presets |
+| Ch Mute, Ch Solo | Toggle: press mutes or solos the channel, press again undoes it. Momentary: only while held. It always starts unmuted after a power cycle. With Global off it works on this route's outputs, with Global on on every output. A soloed channel is the only one that goes out where it is soloed, and several can be soloed at once. Every message on a muted channel is held back, and as it mutes, each note still sounding on it gets a Note Off, then sustain up and All Notes Off. The looper still records it. Clears when routes change or a preset switches |
 
 ## Launchpad
 
@@ -321,6 +322,7 @@ Each button lights to show what its action is doing, in a color from a fixed set
 | Looper: Double, Half | blinks the loop's length in bars when pressed. Then the one it's moved toward is lit, green after one step from where the loop started, yellow after two, red after three or more, and neither at the start. A loop starts from its own take. Before there's a loop they start from the Length setting. Clearing the loop goes back to the start. |
 | Note Delete, and any button | held |
 | Live Ch, Octave Up/Down | that channel or octave is on |
+| Ch Mute, Ch Solo | the channel is muted (red) or soloed (amber) |
 | Live Ch Up/Down | lit the way the channel has moved from the route's own: green after one step, yellow after two, orange after three, red after four or more. Up counts channels 1 to 8. From channel 9 the Down button counts the way back, 16 is one step, and neither is lit at the route's own channels |
 | LP Quad, Note Toggle, CC Toggle | on |
 
@@ -339,7 +341,7 @@ One loop, shared by the whole FoxWizard. The Looper needs something to activate 
 | Record Unrouted Notes | also records notes that no route matches. It only works when Record After Routes is off. When Record After Routes is on, the loop already records everything the FoxWizard sends, so this switch is grey. |
 | Auto Overdub | goes straight into overdub after the first take |
 | Hold Clears | on: hold clears, double press stops. Off: the other way round. |
-| Record CCs | records CCs too, not just notes |
+| Record CCs, Bend and Pressure | on (default): the loop records CCs, pitch bend and pressure with the notes, so knob moves and an MPE controller's glides and swells play back as played, each channel with its own notes. Values too close together to hear are left out, so a loop holds more. Off: notes only. |
 | Restart on Clock Start | when the FoxWizard follows a clock and that clock sends a Start message, the loop plays again from its top. Off: the loop keeps playing and stays in time with the clock. See Loop Lock. |
 
 ### Loop Lock
@@ -562,6 +564,15 @@ A Bluetooth instrument usually stays connected to one phone or computer at a tim
 The FoxWizard stays connected to one phone or computer at a time. Another phone or computer, even one in another room, may already be connected to it. Look at every phone and computer you own and tell each one to Forget the FoxWizard in its Bluetooth settings. Then connect the one you want.
 
 If it shows as connected in the phone's Bluetooth settings but the app does not see it, tap FoxWizard in those settings and select Forget This Device. Then close the app and connect again from inside the app.
+
+### A Light Keeps Blinking Purple (Hella)
+
+Purple blinking means one side, the USB Host side or the Bluetooth side, had an error or restarted. A short blink that stops by itself needs nothing. If it keeps blinking purple:
+
+1. Connect Patchling and see whether it offers an update. Take it.
+2. Update that side by hand, following the [firmware update page](https://woz.lol/foxwizard-midi-multitool-firmware/).
+3. If it still blinks, open the case and check the internal data connection between that side's circuit board and the main FoxWizard board in the middle.
+4. If nothing brings it back, [send it back to us](https://woz.lol/contact/) for a quick repair.
 
 ### Patchling Does Not Connect on iPhone or iPad
 

@@ -1598,7 +1598,7 @@ function renderLooperRow() {
       ['Record Unrouted Notes', sw('loopUnrouted', l.loopUnrouted, !l.recordInputs), !l.recordInputs ? 'Not used while Record After Routes is on, the loop records everything the FoxWizard sends.' : ''],
       ['Auto Overdub', sw('autoOverdub', l.autoOverdub)],
       ['Hold Clears', sw('holdClears', l.holdClears)],
-      ['Record CCs', sw('recordCcs', !!l.recordCcs)],
+      ['Record CCs, Bend and Pressure', sw('recordCcs', l.recordCcs !== false)],
       ['Restart on Clock Start', sw('restartOnStart', !!l.restartOnStart)]
     ].map(([title, control, offReason]) => `<div class="looper-cell${offReason ? ' looper-cell-off' : ''}" ${offReason ? `title="${offReason}"` : ''}><p class="looper-cell-title">${title}</p><div class="looper-cell-control">${control}</div></div>`).join('')}</div>` : ''}`;
 }
@@ -2665,7 +2665,7 @@ routesContainer.addEventListener('change', (e) => {
   const field = e.target.dataset.actField;
   if (!act || !field) return;
   const wasLooper = usesLooper(act); // before applyActionField reassigns act's fields on a type change
-  const redraw = applyActionField(act, field, e.target.value);
+  const redraw = applyActionField(act, field, e.target.type === 'checkbox' ? (e.target.checked ? 1 : 0) : e.target.value);
   if (usesLooper(act)) ensureLooperMode();
   markDirty();
   // A type change here can make looperMapped() flip either way (first Looper mapping added, or

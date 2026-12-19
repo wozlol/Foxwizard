@@ -706,6 +706,172 @@ func runLoopSwing(_ link: Link) -> Bool {
   return allGood
 }
 
+// Pitch bend and pressure in the looper (2.27): three MPE-style voices on channels 1 to 3, each with a vibrato pitch bend, a pressure swell and a
+// CC74 sweep, about 900 messages a second, recorded into a 2 bar loop through routes 1>4, 2>5, 3>6, on both sides of Record After
+// Routes. The second pass is checked against what was played: how many values were kept, how far the replayed curve is from the
+// played one (bend in cents at 48 semitones of bend range), the biggest jump between replayed values (blocky), and that each note
+// starts and ends at the exact value. Loaded into memory only, put back after.
+func runLoopBend(_ link: Link) -> Bool {
+  guard let globalBefore = ask(link, 0x10, reply: 0x11), globalBefore.count >= 15 else { print("No answer for the global settings"); return false }
+  var globalTest = globalBefore
+  globalTest[7] = 120; globalTest[8] = 0
+  _ = ask(link, 0x12, globalTest, reply: 0x7E)
+  defer { _ = ask(link, 0x12, globalBefore, reply: 0x7E) }
+  guard let saved = ask(link, 0x17, [10], reply: 0x18) else { print("No answer for the looper settings"); return false }
+  var originals: [UInt8: [UInt8]] = [10: unpack7(Array(saved.dropFirst()))]
+  guard loadTestSetup(link, originals: &originals, subset: []) else { print("could not load the test setup"); return false }
+  for v in 0..<3 {
+    var route = testRoutes[3]
+    route[1] = UInt8(1 << v); route[2] = 0
+    route[9] = UInt8(1 << (v + 3)); route[10] = 0
+    route[11] = 64; route[16] = 0
+    _ = ask(link, 0x24, pack7(route), reply: 0x7E)
+  }
+  func wait(_ until: Date) { while Date() < until { Thread.sleep(forTimeInterval: 0.0003) } }
+  // what is played: (seconds from the first Note On, bytes)
+  var plan: [(Double, [UInt8])] = []
+  let vib = option("--vibrato").flatMap(Double.init) ?? 500, slide = option("--slide").flatMap(Double.init) ?? 1400 // bend steps
+  for v in 0..<3 {
+    let ch = UInt8(v), t0 = Double(v) * 0.6
+    plan.append((t0 - 0.002, [0xE0 | ch, 0, 64]))
+    plan.append((t0 - 0.001, [0xD0 | ch, 0]))
+    plan.append((t0, [0x90 | ch, UInt8(60 + v * 4), 100]))
+    let steps = 240 // 1.2 s at 200 a second for each control
+    for k in 1...steps {
+      let t = t0 + Double(k) * 0.005, x = Double(k) / Double(steps)
+      let jitter = args.contains("--jitter") ? Int.random(in: -2...2) : 0 // a finger resting on the surface
+      let bend = 8192 + Int(slide * x) + Int(vib * sin(2 * Double.pi * 5.5 * Double(k) * 0.005)) + jitter // a slide up with vibrato
+      let b = max(0, min(16383, bend))
+      plan.append((t, [0xE0 | ch, UInt8(b & 0x7F), UInt8(b >> 7)]))
+      plan.append((t + 0.0015, [0xD0 | ch, UInt8(max(1, min(127, Int(110 * sin(Double.pi * x)))))]))
+      plan.append((t + 0.003, [0xB0 | ch, 74, UInt8(20 + Int(90 * x))]))
+    }
+    let end = t0 + Double(steps) * 0.005 + 0.01
+    plan.append((end, [0x80 | ch, UInt8(60 + v * 4), 0]))
+    plan.append((end + 0.004, [0xD0 | ch, 0]))
+    plan.append((end + 0.008, [0xE0 | ch, 0, 64]))
+  }
+  plan.sort { $0.0 < $1.0 }
+  let sentCount = plan.count
+  print("Played: \(sentCount) messages in \(String(format: "%.1f", plan.last!.0)) s, about \(Int(Double(sentCount) / plan.last!.0)) a second. Loop of 2 bars at 120 BPM (4 s)")
+  var allGood = true
+  let recordOff = args.contains("--record-off") // Record CCs, Bend and Pressure off: only the notes should come back
+  for recordInputs: UInt8 in [0, 1] {
+    let block: [UInt8] = [2, 0, 0, recordInputs, 0, 0, 1, 15, 120, 0, 0, 0, recordOff ? 1 : 0] + [UInt8](repeating: 0, count: 35)
+    _ = ask(link, 0x19, [10] + pack7(block), reply: 0x7E)
+    _ = link.drain()
+    link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 0.05); link.send([0x8F, 120, 0]) // arm
+    Thread.sleep(forTimeInterval: 1.0)
+    let start = Date().addingTimeInterval(0.01)
+    for (at, bytes) in plan { wait(start.addingTimeInterval(at)); link.send(bytes) }
+    var heard: [Received] = []
+    let until = start.addingTimeInterval(8.6) // the take ends at 4 s, the first playback runs 4 to 8 s
+    while Date() < until { heard += link.drain(); Thread.sleep(forTimeInterval: 0.002) }
+    link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 1.0); link.send([0x8F, 120, 0]) // hold: clears the loop
+    Thread.sleep(forTimeInterval: 0.5); _ = link.drain()
+    let label = recordInputs == 1 ? "records inputs" : "records after routes"
+    guard let firstOn = heard.first(where: { $0.bytes.count == 3 && $0.bytes[0] == 0x93 && $0.bytes[2] > 0 }) else { print("FAIL  \(label): nothing came back"); allGood = false; continue }
+    // the first playback pass: the Note On of voice 1 that comes 3.5 s or more after the live one
+    guard let passOn = heard.first(where: { $0.bytes.count == 3 && $0.bytes[0] == 0x93 && $0.bytes[2] > 0 && $0.time > firstOn.time + 3.5 }) else { print("FAIL  \(label): no playback heard"); allGood = false; continue }
+    let pass = heard.filter { $0.time >= passOn.time - 0.05 && $0.time < passOn.time + 3.9 && $0.bytes.count >= 2 && ($0.bytes[0] & 0x0F) >= 3 && ($0.bytes[0] & 0x0F) <= 5 && $0.bytes[0] < 0xF0 }
+    var ok = true, lines: [String] = []
+    for v in 0..<3 {
+      let inCh = UInt8(v), outCh = UInt8(v + 3)
+      for (name, type, cc) in [("bend", UInt8(0xE0), UInt8(0)), ("pressure", UInt8(0xD0), UInt8(0)), ("CC74", UInt8(0xB0), UInt8(74))] {
+        func value(_ b: [UInt8]) -> Int { type == 0xE0 ? Int(b[1]) | (Int(b[2]) << 7) : type == 0xD0 ? Int(b[1]) : Int(b[2]) }
+        func isIt(_ b: [UInt8], _ c: UInt8) -> Bool { b[0] == type | c && (type != 0xB0 || (b.count == 3 && b[1] == cc)) && b.count >= (type == 0xD0 ? 2 : 3) }
+        let played = plan.filter { isIt($0.1, inCh) }.map { ($0.0, value($0.1)) }
+        let back = pass.filter { isIt($0.bytes, outCh) }.map { ($0.time - passOn.time, value($0.bytes)) }
+        guard !back.isEmpty else { lines.append("  voice \(v + 1) \(name): NOTHING played back"); ok = false; continue }
+        // the replayed value in force at each played moment, 3 ms after it to allow for the trip
+        var errors: [Int] = [], j = 0
+        for (t, want) in played {
+          while j + 1 < back.count && back[j + 1].0 <= t + 0.003 { j += 1 }
+          if back[j].0 <= t + 0.003 { errors.append(abs(back[j].1 - want)) }
+        }
+        errors.sort()
+        let p95 = errors.isEmpty ? 0 : errors[min(errors.count - 1, errors.count * 95 / 100)]
+        let jump = zip(back.dropFirst(), back).map { abs($0.1 - $1.1) }.max() ?? 0
+        let playedJump = zip(played.dropFirst(), played).map { abs($0.1 - $1.1) }.max() ?? 0
+        let lastRight = back.last!.1 == played.last!.1
+        let unit = type == 0xE0 ? 48.0 * 100 / 8192 : 1.0 // cents per step at 48 semitones, else steps
+        let fmt = { (x: Int) in type == 0xE0 ? String(format: "%.1f cents", Double(x) * unit) : "\(x)" }
+        let rowOk = lastRight && (type == 0xE0 ? Double(p95) * unit <= 12 : p95 <= 3)
+        if !rowOk { ok = false }
+        lines.append("  voice \(v + 1) \(name): kept \(back.count) of \(played.count), off by \(fmt(p95)) (95% of the time), biggest jump \(fmt(jump)) (played \(fmt(playedJump))), ends \(lastRight ? "exact" : "WRONG (\(back.last!.1), played \(played.last!.1))")")
+      }
+      // the bend in force when the replayed note starts
+      if let on = pass.first(where: { $0.bytes.count == 3 && $0.bytes[0] == 0x90 | outCh && $0.bytes[2] > 0 }) {
+        let before = heard.last(where: { $0.bytes.count == 3 && $0.bytes[0] == 0xE0 | outCh && $0.time <= on.time })
+        let bendAtOn = before.map { Int($0.bytes[1]) | (Int($0.bytes[2]) << 7) }
+        if bendAtOn != 8192 { ok = false; lines.append("  voice \(v + 1): note starts at bend \(bendAtOn.map(String.init) ?? "none"), not center") }
+      } else { ok = false; lines.append("  voice \(v + 1): its note did not play back") }
+    }
+    let ons = pass.filter { $0.bytes.count == 3 && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }.count
+    let offs = pass.filter { $0.bytes.count == 3 && ($0.bytes[0] & 0xF0 == 0x80 || ($0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] == 0)) }.count
+    if ons != 3 || offs != 3 { ok = false }
+    print("\(ok ? "PASS" : "FAIL")  \(label): \(pass.count) messages in the pass (played \(sentCount)), notes \(ons) on / \(offs) off")
+    lines.forEach { print($0) }
+    if !ok { allGood = false }
+  }
+  restoreAfterTestSetup(link, originals: originals)
+  return allGood
+}
+
+// Ch Mute and Ch Solo (2.28): a route in on channel 1, out on channel 3, with CC to Feature: CC 20 Ch Mute channel 3, CC 21 Ch Solo
+// channel 5, CC 22 Ch Mute channel 3 Global (all Toggle), CC 23 Ch Mute channel 3 Momentary. After each press a note is played and what comes out on channel 3 is checked, and that
+// muting sends sustain up and All Notes Off first. Loaded into memory only, put back after.
+func runChMute(_ link: Link) -> Bool {
+  guard let mapBefore = ask(link, 0x17, [12], reply: 0x18) else { print("No answer for CC to Feature"); return false }
+  var originals: [UInt8: [UInt8]] = [12: unpack7(Array(mapBefore.dropFirst()))]
+  guard loadTestSetup(link, originals: &originals, subset: []) else { print("could not load the test setup"); return false }
+  var route = testRoutes[3]
+  route[1] = 1; route[2] = 0 // in on channel 1
+  route[9] = 4; route[10] = 0 // out on channel 3
+  route[11] = 64; route[16] = 0
+  route[45] |= 64 // CC to Feature
+  _ = ask(link, 0x24, pack7(route), reply: 0x7E)
+  var map = [UInt8](repeating: 0, count: 80)
+  for (i, e) in [[21, 26, 2, 2, 0], [22, 27, 4, 2, 0], [23, 26, 2, 3, 0], [24, 26, 2, 0, 0]].enumerated() { for k in 0..<5 { map[i * 5 + k] = UInt8(e[k]) } }
+  _ = ask(link, 0x19, [12] + pack7(map), reply: 0x7E)
+  func listen(_ seconds: Double) -> [[UInt8]] {
+    var out: [[UInt8]] = []
+    let until = Date().addingTimeInterval(seconds)
+    while Date() < until { out += link.drain().map { $0.bytes }.filter { $0.count == 3 && $0[0] & 0x0F == 2 }; Thread.sleep(forTimeInterval: 0.002) }
+    return out
+  }
+  func press(_ cc: UInt8) -> [[UInt8]] { _ = link.drain(); link.send([0xB0, cc, 127]); Thread.sleep(forTimeInterval: 0.03); link.send([0xB0, cc, 0]); return listen(0.2) }
+  func note() -> Bool { _ = link.drain(); link.send([0x90, 60, 100]); Thread.sleep(forTimeInterval: 0.05); link.send([0x80, 60, 0]); return listen(0.2).contains { $0[0] == 0x92 && $0[1] == 60 } }
+  func notesOff(_ got: [[UInt8]]) -> Bool { got.contains([0xB2, 64, 0]) && got.contains([0xB2, 123, 0]) }
+  var allGood = true
+  func check(_ ok: Bool, _ label: String) { print("\(ok ? "PASS" : "FAIL")  \(label)"); if !ok { allGood = false } }
+  check(note(), "a note plays on channel 3")
+  link.send([0x90, 64, 100]); link.send([0x90, 67, 100]); _ = listen(0.1) // two notes held through the mute
+  var got = press(20)
+  let heldOff = [64, 67].allSatisfy { n in got.contains { ($0[0] == 0x82 || ($0[0] == 0x92 && $0[2] == 0)) && $0[1] == UInt8(n) } }
+  check(heldOff, "Ch Mute: each held note gets a Note Off")
+  link.send([0x80, 64, 0]); link.send([0x80, 67, 0]); _ = listen(0.1)
+  check(notesOff(got) && !got.contains { $0[0] == 0xB2 && $0[1] == 20 }, "Ch Mute: sustain up and All Notes Off go out, the mapped CC does not")
+  check(!note(), "muted: the note does not play")
+  _ = press(20)
+  check(note(), "pressed again: the note plays")
+  got = press(21)
+  check(notesOff(got), "Ch Solo channel 5: channel 3 gets All Notes Off")
+  check(!note(), "channel 5 soloed: channel 3 does not play")
+  _ = press(21)
+  check(note(), "solo off: the note plays")
+  _ = press(22)
+  check(!note(), "Ch Mute Global: the note does not play")
+  _ = press(22)
+  check(note(), "Global pressed again: the note plays")
+  _ = link.drain(); link.send([0xB0, 23, 127]); _ = listen(0.1)
+  check(!note(), "Momentary, held: the note does not play")
+  link.send([0xB0, 23, 0]); _ = listen(0.1)
+  check(note(), "Momentary, let go: the note plays")
+  restoreAfterTestSetup(link, originals: originals)
+  return allGood
+}
+
 // Round Robin Velocity (1.119, protocol 7): a route with three output channels, ranked 3, 6 and 10, sends each note to a channel by its velocity.
 // Played softest to hardest at three Velocity % settings, and a key pressed again while down. Loaded into memory only, put back after.
 func runRrVelocity(_ link: Link) -> Bool {
@@ -1175,6 +1341,23 @@ case "livetest":
   }
   _ = ask(link, 0x28, reply: 0x7E)
   restoreAfterTestSetup(link, originals: originals)
+case "peek":
+  guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
+  let rc = ask(link, 0x20, reply: 0x21).map { Int($0[0]) | (Int($0[1]) << 7) } ?? -1
+  let g = ask(link, 0x10, reply: 0x11) ?? []
+  let l = ask(link, 0x17, [10], reply: 0x18).map { unpack7(Array($0.dropFirst())) } ?? []
+  print("routes \(rc), mode \(g.first.map(String.init) ?? "?"), looper \(l.prefix(13).map(String.init).joined(separator: " "))")
+  exit(0)
+case "loopbend":
+  guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
+  let ok = runLoopBend(link)
+  print(ok ? "LOOP BEND AND PRESSURE: ALL PASS" : "LOOP BEND AND PRESSURE: SOMETHING FAILED")
+  exit(ok ? 0 : 1)
+case "chmute":
+  guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
+  let ok = runChMute(link)
+  print(ok ? "CH MUTE AND SOLO: ALL PASS" : "CH MUTE AND SOLO: SOMETHING FAILED")
+  exit(ok ? 0 : 1)
 case "loopswing":
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
   let ok = runLoopSwing(link)

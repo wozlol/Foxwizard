@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 24;
+constexpr uint8_t FW_VERSION_MINOR = 31;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -540,7 +540,9 @@ enum : uint8_t {
   ACT_NOTE_TOGGLE, ACT_PITCH_RAMP, ACT_MOD_RAMP, ACT_CC_RAMP, // 1.48
   ACT_PANIC, ACT_OCTAVE, // 1.49
   ACT_PLOCK_CLEAR, // 1.59
-  ACT_PRESET, ACT_COUNT // 1.102: a 0 next, 1 previous, 2-17 slot 1-16
+  ACT_PRESET, // 1.102: a 0 next, 1 previous, 2-17 slot 1-16
+  ACT_CH_MUTE, ACT_CH_SOLO, // 2.28: a channel 0-15, b bit0 Global, bit1 Toggle (else Momentary)
+  ACT_COUNT
 };
 enum : uint8_t {
   TRANSPORT_PLAY = 0, TRANSPORT_STOP, TRANSPORT_CONTINUE, TRANSPORT_PAUSE, TRANSPORT_RECORD,
@@ -716,13 +718,28 @@ struct LooperSettings {
   uint8_t triggerType;
   uint8_t triggerChannel;
   uint8_t triggerNumber;
-  uint8_t recordCcs; // 1.55: 1 records CCs too (input side or output side, same as notes)
+  uint8_t unusedRecordCcs; // 1.55 to 2.27 Record CCs, 1 on. Replaced by recordCcsOff, so every preset starts with it on
   uint8_t restartOnStart; // 1.93: 1 plays the loop again from its top when the clock it follows sends Start
   uint8_t quantizeSwing; // 1.116: swing of the Record Quantize grid, 0 or 50 straight, 51-75, only while Quantize is on
-  uint8_t spare[36];
+  uint8_t recordCcsOff; // 2.28: 0 (the default) records CCs, pitch bend and pressure with the notes, 1 records notes only
+  uint8_t spare[35];
 };
 #pragma pack(pop)
 LooperSettings looperSettings;
+// The looper's thinning of moving controls, see looperCaptureAnalog.
+struct LoopAnalogRule {
+  uint16_t jitter;  // a turn smaller than this is jitter, not a turn
+  uint16_t smooth;  // how far the smoothed value moves before a timed point is stored
+  uint16_t far;     // a value this far from the last one stored goes in as it is
+  uint8_t turnMs, smoothMs, farMs, settleMs;
+};
+struct LoopAnalogPrune {
+  bool used, pending;
+  uint8_t status, key; // status with its channel. key: the CC number or the poly aftertouch note, 0 otherwise
+  int8_t direction;
+  uint16_t tag, lastStored, lastSeen, filtered;
+  uint32_t lastStoredMs, lastSeenMs;
+};
 // The ports a Launchpad has been heard on, learned from a Launchpad route's grid and button presses,
 // and which route each belongs to. No note goes to such a port as it is: every note headed there, from
 // any route and channel, lights the pads that play it on that Launchpad route instead, on channel 1.
@@ -732,6 +749,14 @@ uint8_t launchpadOwner[PORT_COUNT]; // route index per port
 // The mapper's live, session-only route changes: an output channel (-1 none) and a velocity percent
 // (0 none, else 10-200 in place of the route's Velocity %), and the last program change sent.
 int8_t liveChannel[MAX_ROUTES];
+uint16_t chMuted[PORT_COUNT];  // Ch Mute (2.28): for each output port, the channels muted there, see chBlockedPorts
+uint16_t chSoloed[PORT_COUNT]; // Ch Solo: the channels soloed there
+bool chMuteAny = false;
+// 2.30: the notes sounding on each channel, one bit each, across every output (256 bytes). Set by a Note On going out, cleared by its
+// Note Off, so a channel that mutes can be sent a Note Off for each one. A note held on another output may get a spare Note Off too,
+// which a synth ignores.
+uint8_t notesOut[16][16];
+bool chSendingOffs = false; // the Note Offs a mute sends don't clear the marks, the note may still sound on other outputs
 int8_t liveOctave[MAX_ROUTES]; // a mapped Octave Up/Down's shift on that route, -1 to 1, session only
 bool quadToggleOff[MAX_ROUTES]; // a mapped ACT_QUAD_TOGGLE's live override, session only
 uint8_t liveVelocity[MAX_ROUTES];
@@ -1095,6 +1120,7 @@ void serviceRouteNotesOff() {
     if (mask) sendToOutputs(mask, 0xB0, ch, 123, 0, 3);
   }
   memset(notedChannels, 0, sizeof(notedChannels));
+  memset(notesOut, 0, sizeof(notesOut)); // every note was just sent off
 }
 
 void resetAllRouteNoteTracks() {
@@ -1103,6 +1129,9 @@ void resetAllRouteNoteTracks() {
   memset(noteOwners, 0, sizeof(noteOwners)); // route state is fresh, so nothing is held
   launchpadPorts = 0; // routes may have moved, the next press learns each Launchpad again
   memset(liveChannel, 0xFF, sizeof(liveChannel)); // live changes end with the routes they were on
+  memset(chMuted, 0, sizeof(chMuted));
+  memset(chSoloed, 0, sizeof(chSoloed));
+  chMuteAny = false;
   memset(liveVelocity, 0, sizeof(liveVelocity));
   memset(liveProgram, 0, sizeof(liveProgram));
   memset(quadToggleOff, 0, sizeof(quadToggleOff));
@@ -2282,6 +2311,64 @@ uint8_t linkPortsFor(uint16_t mask, uint8_t ports[LINK_PORTS_MAX]) {
   return n;
 }
 
+// Ch Mute and Ch Solo (2.28), from Note to Feature, CC to Feature or a Launchpad button. Session only, like Live Ch. For each
+// output port, the channels muted there and the channels soloed there. A channel goes out of a port when it isn't muted there, and
+// either nothing is soloed there or it is one of the soloed ones. Every channel message is held back (notes, CCs, bend, pressure,
+// program changes), clock and system messages never are. A channel that stops going out gets a Note Off for each note sounding on
+// it, sustain up and All Notes Off first, so nothing hangs, on synths that ignore All Notes Off too.
+// The loop still records what's held back, so a channel unmuted later plays its part of the loop. Launchpad lights are never held.
+// chMuted, chSoloed and chMuteAny are with liveChannel.
+
+uint16_t chBlockedPorts(uint8_t channel) {
+  const uint16_t bit = 1u << (channel & 15);
+  uint16_t blocked = 0;
+  for (uint8_t p = 0; p < PORT_COUNT; ++p) {
+    if ((chMuted[p] & bit) || (chSoloed[p] && !(chSoloed[p] & bit))) blocked |= 1u << p;
+  }
+  return blocked & ~launchpadPorts;
+}
+
+// The ports an action works on: Global, every port, otherwise the route's own outputs.
+uint16_t chScope(uint16_t routePorts, uint8_t global) {
+  const uint16_t all = (uint16_t)((1u << PORT_COUNT) - 1);
+  return (global ? all : routePorts) & all;
+}
+
+// Whether the channel is muted (or soloed) on every port of the scope, which is what a press would undo.
+bool chModeOn(bool solo, uint16_t scope, uint8_t channel) {
+  if (!scope) return false;
+  const uint16_t *table = solo ? chSoloed : chMuted;
+  for (uint8_t p = 0; p < PORT_COUNT; ++p) if ((scope & (1u << p)) && !(table[p] & (1u << channel))) return false;
+  return true;
+}
+
+// Mutes (or solos) the channel on every port of the scope, or lets it go there. Kept in memory only, so a power cycle starts clear.
+void chModeSet(bool solo, uint16_t scope, uint8_t channel, bool on) {
+  if (!scope) return;
+  flushPending(); // what's already on its way goes out under the old setting
+  uint16_t before[16];
+  for (uint8_t c = 0; c < 16; ++c) before[c] = chBlockedPorts(c);
+  uint16_t *table = solo ? chSoloed : chMuted;
+  for (uint8_t p = 0; p < PORT_COUNT; ++p) {
+    if (!(scope & (1u << p))) continue;
+    if (on) table[p] |= 1u << channel; else table[p] &= ~(1u << channel);
+  }
+  chMuteAny = false;
+  for (uint8_t p = 0; p < PORT_COUNT; ++p) if (chMuted[p] || chSoloed[p]) chMuteAny = true;
+  for (uint8_t c = 0; c < 16; ++c) {
+    const uint16_t newlyBlocked = chBlockedPorts(c) & ~before[c] & availablePorts();
+    if (!newlyBlocked) continue;
+    const bool was = chMuteAny;
+    chMuteAny = false; // the Note Offs and All Notes Off themselves go out
+    chSendingOffs = true;
+    for (uint8_t n = 0; n < 128; ++n) if (notesOut[c][n >> 3] & (1u << (n & 7))) sendToOutputs(newlyBlocked, 0x80, c, n, 0, 3);
+    chSendingOffs = false;
+    sendToOutputs(newlyBlocked, 0xB0, c, 64, 0, 3);  // sustain up
+    sendToOutputs(newlyBlocked, 0xB0, c, 123, 0, 3); // All Notes Off
+    chMuteAny = was;
+  }
+}
+
 // 1.114: poly aftertouch and channel pressure are thinned for the DIN port as its queue fills, so a flood of them no longer makes the
 // whole input wait behind it. The DIN port moves about 3 KB a second. With the queue under a quarter full everything goes. Past that
 // every 2nd update goes through, then every 4th, 8th and 16th as it fills, reaching 16 at 70% full, before the input is held back at
@@ -2304,6 +2391,13 @@ bool pressureThinnedForTrs(uint8_t statusHi, uint8_t channel, uint8_t data1, uin
 
 void sendToOutputs(uint16_t mask, uint8_t statusHi, uint8_t channel, uint8_t data1, uint8_t data2, uint8_t len) {
   CRUMB(62);
+  if (!chSendingOffs && (statusHi == 0x90 || statusHi == 0x80) && (mask & ~launchpadPorts)) {
+    uint8_t &bits = notesOut[channel & 15][(data1 & 127) >> 3];
+    const uint8_t bit = 1u << (data1 & 7);
+    if (statusHi == 0x90 && data2) bits |= bit; else bits &= ~bit;
+  }
+  if (chMuteAny && statusHi >= 0x80 && statusHi < 0xF0) mask &= ~chBlockedPorts(channel);
+  if (!mask) return;
   if (statusHi == 0x90 && data2) { // remembered for the next All Notes Off, see serviceRouteNotesOff
     for (uint8_t b = 0; b < PORT_COUNT; ++b) if ((mask & ~launchpadPorts) & (1u << b)) notedChannels[b] |= 1u << (channel & 0x0F); // lights aren't notes
   }
@@ -2354,6 +2448,9 @@ queued:
   if (msg.kind == MK_NOTE) lastMusicMs = millis();
   if (msg.kind == MK_NOTE && !looperEmitting && looperRecordsOutputs()) looperCapture(mask, msg.statusHi | msg.channel, msg.data1, msg.data2);
   if (msg.kind == MK_CC && !looperEmitting && looperRecordsOutputs()) looperCaptureCc(mask, msg.channel, msg.data1, msg.data2);
+  if ((msg.kind == MK_PITCH || msg.kind == MK_CHAN_PRESSURE || msg.kind == MK_POLY_AT) && !looperEmitting && looperRecordsOutputs()) {
+    looperCaptureBendPressure(mask, msg.statusHi, msg.channel, msg.data1, msg.data2);
+  }
   for (uint8_t i = 0; i < PORT_COUNT; ++i) {
     if (mask & (1u << i)) upsertPending(pending[i], pendingCount[i], msg);
   }
@@ -3247,68 +3344,89 @@ void loopHeldForget(uint8_t channel, uint8_t note) {
   }
 }
 
-// The pressure an arp set to Aftertouch velocity plays its hits from, kept with a take so the loop plays them with the
-// velocities you played (1.87). Thinned the way ARPnMIDI thins the CC values it records (LoopCcPruneState): a value is
-// stored when the direction turns, on a fast move, or at a smoothed point every 25 ms, and the last one once it settles.
-struct LoopPressurePrune {
-  bool used, pending;
-  uint8_t status, key, lastStored, lastSeen, filtered;
-  int8_t direction;
-  uint16_t tag;
-  uint32_t lastStoredMs, lastSeenMs;
-};
-LoopPressurePrune loopPressurePrune[16];
-uint32_t loopPressureGeneration = 0xFFFFFFFF;
+// Moving controls kept with a take: CCs, pitch bend, channel pressure and poly aftertouch (Record CCs, Bend and Pressure, on by
+// default, 2.28), and the pressure an arp set to Aftertouch velocity plays its hits from (1.87). Thinned the way ARPnMIDI thins the
+// CC values it records (LoopCcPruneState): a value is stored when the direction turns, on a fast move, or at a smoothed point every
+// 25 ms, and the exact last one once it settles. A sweep keeps its shape, and the in-between steps you wouldn't hear are not stored.
+// The steps are in each kind's own units, pitch bend has 16,384. As the loop memory fills, the points spread further apart, so a long
+// take keeps going with fewer of them (the time between points grows, the step size doesn't), and the last LOOP_NOTE_RESERVE
+// places are kept for notes.
+// What goes is what you wouldn't hear: a value that moved less than the step below, values closer together than the time below,
+// and jitter. Anything that moves further than the step goes in as it is, so a fast pitch or filter move never plays back in
+// coarse steps. CC: 2 steps. Pressure: 3 steps, aftertouch is noisy, and 1.88's turn rule. Pitch bend: 8 steps, under 5 cents even
+// with 48 semitones of bend range, and the exact value goes in 30 ms after it stops, so a held pitch is right.
+constexpr LoopAnalogRule LOOP_RULE_CC = {0, 1, 2, 0, 25, 8, 80};
+constexpr LoopAnalogRule LOOP_RULE_PRESSURE = {3, 1, 3, 20, 25, 8, 80};
+constexpr LoopAnalogRule LOOP_RULE_BEND = {8, 4, 8, 4, 25, 4, 30};
+constexpr uint16_t LOOP_NOTE_RESERVE = 512;
+constexpr uint8_t LOOP_ANALOG_SLOTS = 64; // MPE on 16 channels is 48: bend, pressure and CC74 on each
 
-bool loopPressureStore(uint16_t tag, uint8_t status, uint8_t key, uint8_t value) {
+LoopAnalogPrune loopAnalogPrune[LOOP_ANALOG_SLOTS];
+uint32_t loopAnalogGeneration = 0xFFFFFFFF;
+uint32_t perfLoopAnalogDropped = 0; // values not stored: the loop memory near full, or more moving controls than slots
+
+const LoopAnalogRule &loopAnalogRule(uint8_t status) {
+  const uint8_t type = status & 0xF0;
+  return type == 0xE0 ? LOOP_RULE_BEND : type == 0xB0 ? LOOP_RULE_CC : LOOP_RULE_PRESSURE;
+}
+
+bool loopAnalogStore(const LoopAnalogPrune &s, uint16_t value) {
+  if (looper.freeEvents() <= LOOP_NOTE_RESERVE) { ++perfLoopAnalogDropped; return false; }
   fw::LoopMidiEvent e;
-  e.status = status;
-  e.data1 = (status & 0xF0) == 0xA0 ? key : value; // poly: key then pressure. channel pressure: the pressure
-  e.data2 = (status & 0xF0) == 0xA0 ? value : 0;
-  e.tag = tag;
+  e.status = s.status;
+  e.tag = s.tag;
+  switch (s.status & 0xF0) {
+    case 0xE0: e.data1 = value & 0x7F; e.data2 = (value >> 7) & 0x7F; break;
+    case 0xD0: e.data1 = (uint8_t)value; e.data2 = 0; break;
+    default: e.data1 = s.key; e.data2 = (uint8_t)value; break; // CC and poly aftertouch
+  }
   return looper.capture(time_us_64(), e);
 }
 
-void looperCapturePressure(uint16_t tag, uint8_t status, uint8_t key, uint8_t value) {
+void looperCaptureAnalog(uint16_t tag, uint8_t status, uint8_t key, uint16_t value) {
   if (!looper.recording()) return;
-  if (looper.track(0).generation != loopPressureGeneration) { // a new take or overdub pass starts clean
-    loopPressureGeneration = looper.track(0).generation;
-    for (LoopPressurePrune &c : loopPressurePrune) c = LoopPressurePrune{};
+  if (looper.track(0).generation != loopAnalogGeneration) { // a new take or overdub pass starts clean
+    loopAnalogGeneration = looper.track(0).generation;
+    for (LoopAnalogPrune &c : loopAnalogPrune) c = LoopAnalogPrune{};
   }
-  LoopPressurePrune *state = nullptr;
-  for (LoopPressurePrune &c : loopPressurePrune) {
+  LoopAnalogPrune *state = nullptr;
+  for (LoopAnalogPrune &c : loopAnalogPrune) {
     if (c.used && c.status == status && c.key == key && c.tag == tag) { state = &c; break; }
     if (!state && !c.used) state = &c;
   }
-  if (!state) return; // more pressures at once than there's room to follow
+  if (!state) { ++perfLoopAnalogDropped; return; }
   const uint32_t now = millis();
   if (!state->used) {
-    *state = LoopPressurePrune{};
+    *state = LoopAnalogPrune{};
     state->used = true;
     state->status = status;
     state->key = key;
     state->tag = tag;
     state->lastStored = state->lastSeen = state->filtered = value;
     state->lastStoredMs = state->lastSeenMs = now;
-    loopPressureStore(state->tag, state->status, state->key, value);
+    loopAnalogStore(*state, value);
     return;
   }
+  const LoopAnalogRule &rule = loopAnalogRule(status);
+  const uint16_t room = looper.freeEvents();
+  const uint8_t spread = room < 1536 ? 4 : room < 3072 ? 2 : 1; // the memory three quarters, or half, full
   const int delta = (int)value - state->lastSeen;
   const int8_t direction = delta > 0 ? 1 : (delta < 0 ? -1 : 0);
-  // Pressure under 3 apart can't change a velocity you'd hear, so jitter doesn't count as a turn, and a value is kept no
-  // more often than every 20 ms, the quickest an arp steps (1.88, not in ARPnMIDI's CC rule, aftertouch is noisy).
+  const uint32_t sinceStored = now - state->lastStoredMs;
   const bool directionChanged = direction != 0 && state->direction != 0 && direction != state->direction &&
-                                abs((int)value - state->lastStored) >= 3 && now - state->lastStoredMs >= 20;
-  state->filtered = (uint8_t)(((uint16_t)state->filtered * 2U + value + 1U) / 3U);
+                                abs((int)value - state->lastStored) >= rule.jitter && sinceStored >= rule.turnMs;
+  state->filtered = (uint16_t)(((uint32_t)state->filtered * 2U + value + 1U) / 3U);
   state->lastSeen = value;
   state->lastSeenMs = now;
   state->pending = value != state->lastStored;
-  const uint8_t distance = (uint8_t)abs((int)state->filtered - state->lastStored);
-  const bool timedSmoothPoint = distance >= 2 && now - state->lastStoredMs >= 25;
-  const bool fastMove = abs(delta) >= 6 && now - state->lastStoredMs >= 20;
-  if (directionChanged || timedSmoothPoint || fastMove) {
-    const uint8_t storedValue = (directionChanged || fastMove) ? value : state->filtered;
-    if (loopPressureStore(state->tag, state->status, state->key, storedValue)) {
+  const uint16_t distance = (uint16_t)abs((int)state->filtered - state->lastStored);
+  const bool timedSmoothPoint = distance >= rule.smooth && sinceStored >= (uint32_t)rule.smoothMs * spread;
+  const bool farMove = (uint16_t)abs((int)value - state->lastStored) >= rule.far && sinceStored >= (uint32_t)rule.farMs * spread;
+  const bool released = (status & 0xF0) != 0xB0 && (status & 0xF0) != 0xE0 && value == 0; // a pressure let go of goes in at once
+  if (directionChanged || timedSmoothPoint || farMove || released) {
+    // Pitch bend keeps the value as played, the smoothing would put a slide a few cents behind.
+    const uint16_t storedValue = (directionChanged || farMove || released || (status & 0xF0) == 0xE0) ? value : state->filtered;
+    if (loopAnalogStore(*state, storedValue)) {
       state->lastStored = storedValue;
       state->lastStoredMs = now;
       state->pending = value != storedValue;
@@ -3317,28 +3435,50 @@ void looperCapturePressure(uint16_t tag, uint8_t status, uint8_t key, uint8_t va
   if (direction != 0) state->direction = direction;
 }
 
-// A value that settled without being stored is stored once it's been still for 80 ms, or now.
-void looperFlushPressure(bool forceAll) {
-  const uint32_t now = millis();
-  for (LoopPressurePrune &s : loopPressurePrune) {
-    if (!s.used || !s.pending) continue;
-    if (!forceAll && now - s.lastSeenMs < 80) continue;
-    if (loopPressureStore(s.tag, s.status, s.key, s.lastSeen)) {
-      s.lastStored = s.lastSeen;
-      s.lastStoredMs = now;
-      s.pending = false;
-    }
+void loopAnalogSettle(LoopAnalogPrune &s, uint32_t now) {
+  if (loopAnalogStore(s, s.lastSeen)) {
+    s.lastStored = s.lastSeen;
+    s.lastStoredMs = now;
+    s.pending = false;
   }
 }
 
+// A value that settled without being stored is stored once it's been still for its settle time, or now.
+void looperFlushAnalog(bool forceAll) {
+  const uint32_t now = millis();
+  for (LoopAnalogPrune &s : loopAnalogPrune) {
+    if (!s.used || !s.pending) continue;
+    if (!forceAll && now - s.lastSeenMs < loopAnalogRule(s.status).settleMs) continue;
+    loopAnalogSettle(s, now);
+  }
+}
+
+// Before a note goes in, its channel's moving controls go in at their latest value, so the note starts and ends at the pitch and
+// pressure it had. MPE moves a channel's bend right before each new note on it.
+void looperFlushAnalogChannel(uint16_t tag, uint8_t channel) {
+  if (!looper.recording() || looper.track(0).generation != loopAnalogGeneration) return;
+  const uint32_t now = millis();
+  for (LoopAnalogPrune &s : loopAnalogPrune) {
+    if (s.used && s.pending && s.tag == tag && (s.status & 0x0F) == channel) loopAnalogSettle(s, now);
+  }
+}
+
+void looperCapturePressure(uint16_t tag, uint8_t status, uint8_t key, uint8_t value) {
+  looperCaptureAnalog(tag, status, (status & 0xF0) == 0xA0 ? key : 0, value);
+}
+
 void looperCaptureCc(uint16_t tag, uint8_t channel, uint8_t number, uint8_t value) {
-  if (!looperSettings.recordCcs || !looper.recording()) return;
-  fw::LoopMidiEvent e;
-  e.status = 0xB0 | (channel & 0x0F);
-  e.data1 = number;
-  e.data2 = value;
-  e.tag = tag;
-  looper.capture(time_us_64(), e);
+  if (looperSettings.recordCcsOff) return;
+  looperCaptureAnalog(tag, 0xB0 | (channel & 0x0F), number, value);
+}
+
+// Pitch bend, channel pressure or poly aftertouch (2.28).
+void looperCaptureBendPressure(uint16_t tag, uint8_t statusHi, uint8_t channel, uint8_t data1, uint8_t data2) {
+  if (looperSettings.recordCcsOff) return;
+  const uint8_t status = statusHi | (channel & 0x0F);
+  if (statusHi == 0xE0) looperCaptureAnalog(tag, status, 0, (uint16_t)((data2 & 0x7F) << 7) | (data1 & 0x7F));
+  else if (statusHi == 0xD0) looperCaptureAnalog(tag, status, 0, data1 & 0x7F);
+  else if (statusHi == 0xA0) looperCaptureAnalog(tag, status, data1 & 0x7F, data2 & 0x7F);
 }
 
 void looperCapture(uint16_t tag, uint8_t status, uint8_t note, uint8_t velocity) {
@@ -3356,6 +3496,7 @@ void looperCapture(uint16_t tag, uint8_t status, uint8_t note, uint8_t velocity)
   if (!starting && !looper.recording()) { loopHeldUpdate(tag, on, channel, note, velocity); return; }
   if (on && !starting && loopPassHas(tag, channel, note)) { loopHeldUpdate(tag, on, channel, note, velocity); return; } // a repeated Note On
   if (!starting && !loopPassTake(tag, on, channel, note)) { loopHeldUpdate(tag, on, channel, note, velocity); return; }
+  looperFlushAnalogChannel(tag, channel);
   fw::LoopMidiEvent e;
   e.status = status;
   e.data1 = note;
@@ -3431,20 +3572,34 @@ void looperSendCc(uint16_t tag, uint8_t channel, uint8_t number, uint8_t value) 
   looperEmitting = false;
 }
 
-// Pressure replayed into the arp that took its velocity from it (1.87).
-void looperSendPressure(uint16_t tag, uint8_t statusHi, uint8_t channel, uint8_t data1, uint8_t data2) {
-  if (!loopTagsAreInputs) return;
+// Pitch bend and pressure, replayed where they were recorded: in through the routes (the arp that takes its velocity from the
+// pressure included, 1.87), or out of the ports they went to (2.25).
+void looperSendAnalog(uint16_t tag, uint8_t statusHi, uint8_t channel, uint8_t data1, uint8_t data2) {
   looperEmitting = true;
-  const uint8_t device = tag >> 8;
-  if (device == DEV_HOST) currentHostPort = tag & 0xFF;
-  processIncomingEvent(device, statusHi, channel, data1, data2, statusHi == 0xD0 ? 2 : 3);
+  const uint8_t len = statusHi == 0xD0 ? 2 : 3;
+  if (loopTagsAreInputs) {
+    const uint8_t device = tag >> 8;
+    if (device == DEV_HOST) currentHostPort = tag & 0xFF;
+    processIncomingEvent(device, statusHi, channel, data1, data2, len);
+  } else {
+    PendingMsg msg;
+    msg.used = true;
+    msg.channel = channel;
+    msg.kind = statusHi == 0xE0 ? MK_PITCH : statusHi == 0xD0 ? MK_CHAN_PRESSURE : MK_POLY_AT;
+    msg.statusHi = statusHi;
+    msg.number = statusHi == 0xA0 ? data1 : 0;
+    msg.data1 = data1;
+    msg.data2 = statusHi == 0xD0 ? 0 : data2;
+    msg.len = len;
+    upsertPendingMask(tag, msg);
+  }
   looperEmitting = false;
 }
 
 void looperEmit(void *, uint8_t, const fw::LoopMidiEvent &e) {
   const uint8_t type = e.status & 0xF0;
   if (type == 0xB0) { looperSendCc(e.tag, e.status & 0x0F, e.data1, e.data2); return; }
-  if (type == 0xA0 || type == 0xD0) { looperSendPressure(e.tag, type, e.status & 0x0F, e.data1, e.data2); return; }
+  if (type == 0xA0 || type == 0xD0 || type == 0xE0) { looperSendAnalog(e.tag, type, e.status & 0x0F, e.data1, e.data2); return; }
   if (type != 0x90 && type != 0x80) return;
   const bool on = type == 0x90 && e.data2;
   const uint8_t channel = e.status & 0x0F;
@@ -3667,6 +3822,10 @@ uint8_t lpStatus(uint8_t b) {
     case ACT_QUAD_TOGGLE: on = route != 0xFFFF && (routes[route].launchpadQuad & 0x01) && !quadToggleOff[route]; break;
     case ACT_NOTE_TOGGLE: case ACT_CC_TOGGLE: on = lpToggle[b]; break;
     case ACT_PRESET: on = act.a >= 2 && act.a - 2 == presetActive; break; // a slot's button lights while it is the live one
+    case ACT_CH_MUTE: case ACT_CH_SOLO:
+      on = chModeOn(act.type == ACT_CH_SOLO, chScope(route != 0xFFFF ? routeOutputsNow(routes[route]) : 0, act.b & 1), act.a & 15);
+      color = act.type == ACT_CH_SOLO ? LP_AMBER : LP_RED;
+      break;
     case ACT_LOOPER: {
       const uint8_t state = looperState();
       switch (act.a) {
@@ -3826,7 +3985,7 @@ void looperAdoptTempo() {
 // Ends a take or an overdub, keeping it. A fresh Free take sets the tempo.
 bool looperFinish(uint64_t now, bool startIfStopped) {
   const bool fresh = looper.recording() && !looper.overdubbing();
-  if (looper.recording()) looperFlushPressure(true);
+  if (looper.recording()) looperFlushAnalog(true);
   const bool captured = looper.finishRecording(now);
   if (captured && fresh) looperHomeLengthUs = looper.track(0).lengthUs;
   if (captured && fresh) looperAdoptTempo();
@@ -3997,7 +4156,7 @@ void serviceLooper() {
     looperSecondGesture(true);
   }
   const bool wasRecording = looper.recording() && !looper.overdubbing();
-  if (looper.recording()) looperFlushPressure(false);
+  if (looper.recording()) looperFlushAnalog(false);
   looper.tick(time_us_64(), looperEmit, looperRelease, nullptr);
   serviceLoopLock();
   if (wasRecording && !looper.recording()) { // a Measures take finished by itself and plays
@@ -5054,6 +5213,13 @@ void runAction(uint16_t routeIndex, const MapAction &act, uint8_t phase, uint8_t
     case ACT_PRESET:
       if (press) presetRequestAction(act.a, 0xFF);
       break;
+    case ACT_CH_MUTE: case ACT_CH_SOLO: { // a: the channel. b bit0: Global, every output, else this route's outputs. bit1: Toggle
+      const bool solo = act.type == ACT_CH_SOLO;
+      const uint16_t scope = chScope(ports, act.b & 1);
+      if (act.b & 2) { if (press) chModeSet(solo, scope, act.a & 15, !chModeOn(solo, scope, act.a & 15)); }
+      else if (press || release) chModeSet(solo, scope, act.a & 15, press); // Momentary: while held
+      break;
+    }
     case ACT_OCTAVE: { // a: 0 down, 1 up. b: 0 momentary, 1 toggle, like the front button's
       const int8_t target = act.a ? 1 : -1;
       if (press) setLiveOctave(routeIndex, (act.b && liveOctave[routeIndex] == target) ? 0 : target);
@@ -5943,7 +6109,7 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
     }
     if (routeMatches(routes[i], inputDevice, channel, kind, number)) {
       matchedAny = true;
-      if (kind == MK_CC && !routeLooperOff(routes[i])) matchedLooperRoute = true;
+      if ((kind == MK_CC || kind == MK_PITCH || kind == MK_CHAN_PRESSURE || kind == MK_POLY_AT) && !routeLooperOff(routes[i])) matchedLooperRoute = true;
       if (kind == MK_CC && i == plockRouteIdx) {
         if (looperEmitting) plockLast[number & 0x7F] = data2; // loop playback isn't locked to the keys
         else plockCapture(number, data2);
@@ -5960,8 +6126,20 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
     if (inputDevice == DEV_USB) noteActivity(ledUsb); else noteActivity(ledIn);
   }
 
-  // The pressure an arp's velocity follows is kept with the take, so the loop plays those velocities (1.87).
-  if (pressureForLoop && !looperEmitting && looperRecordsInputs()) {
+  // Pitch bend and pressure on the input side, the same rule as notes (2.28).
+  const bool bendPressure = kind == MK_PITCH || kind == MK_CHAN_PRESSURE || kind == MK_POLY_AT;
+  const bool bendPressureIn = bendPressure && !looperSettings.recordCcsOff && !looperEmitting && looperRecordsInputs() &&
+                              (matchedLooperRoute || (!matchedAny && !looperSettings.loopUnroutedOff));
+  if (bendPressureIn) {
+    looperCaptureBendPressure((uint16_t)((inputDevice << 8) | (inputDevice == DEV_HOST ? currentHostPort : 0)), statusHi, channel, data1, data2);
+  }
+  if (bendPressure && !looperEmitting && looperRecordsOutputs() && !matchedAny) { // unrouted, on the output side
+    const uint16_t mask = modeDefaultPorts(inputDevice);
+    if (mask) looperCaptureBendPressure(mask, statusHi, channel, data1, data2);
+  }
+  // The pressure an arp's velocity follows is kept with the take, so the loop plays those velocities (1.87), when the rule above
+  // didn't take it already (Aftertouch Lite uses it up, so no route passes it).
+  if (pressureForLoop && !bendPressureIn && !looperEmitting && looperRecordsInputs()) {
     looperCapturePressure((uint16_t)((inputDevice << 8) | (inputDevice == DEV_HOST ? currentHostPort : 0)),
                           statusHi | channel, kind == MK_POLY_AT ? number : 0, kind == MK_POLY_AT ? data2 : data1);
   }
@@ -7998,6 +8176,7 @@ void presetSilence() {
     sendToOutputs(mask, 0xB0, channel, 120, 0, 3);
   }
   memset(notedChannels, 0, sizeof(notedChannels));
+  memset(notesOut, 0, sizeof(notesOut)); // every note was just sent off
 }
 
 // Everything panic does except the confirmation flashes, which hold the main loop.

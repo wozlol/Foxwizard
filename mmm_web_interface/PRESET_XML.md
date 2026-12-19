@@ -82,7 +82,7 @@ Two routes split one keyboard at middle C. Notes below it go one octave down, mo
   </echo>
   <stutter division="1/8" runoutBars="off" afterRoute="true" latching="false" global="false">
   </stutter>
-  <looper length="4" quantize="1/16" autoOverdub="false" records="outputs" holdClears="true" loopUnrouted="true" recordCcs="false" restartOnStart="false" quantizeSwing="0">
+  <looper length="4" quantize="1/16" autoOverdub="false" records="outputs" holdClears="true" loopUnrouted="true" recordCcsBendPressure="true" restartOnStart="false" quantizeSwing="0">
   </looper>
   <parameterLock delay="none" glide="false"/>
   <launchpad>
@@ -265,6 +265,8 @@ Used by Note to Feature, CC to Feature and Launchpad buttons. `a` and `b` are 0 
 | `Panic` | | |
 | `Clear P-Locks` | | |
 | `Preset` | 0 Next, 1 Previous, 2 to 17 Slot 1 to 16 | |
+| `Ch Mute` | 0 to 15, meaning channel 1 to 16 | add 1 for Global (every output, else this route's outputs), add 2 for Toggle (else Momentary) |
+| `Ch Solo` | 0 to 15, meaning channel 1 to 16 | as Ch Mute |
 
 ## Scale
 
@@ -333,7 +335,7 @@ A division square: `<division value="1/8" trigger="note" channel="1" number="48"
 | `records` | `outputs` or `inputs` | `outputs` |
 | `holdClears` | true: holding the button clears and a double tap stops. False: the other way | true |
 | `loopUnrouted` | boolean | true |
-| `recordCcs` | boolean | false |
+| `recordCcsBendPressure` | the loop records CCs, pitch bend and pressure with the notes | true |
 | `restartOnStart` | the loop restarts on MIDI Start | false |
 | `trigger`, `triggerChannel`, `triggerNumber` | as in Arps, the looper's one-button trigger | none |
 

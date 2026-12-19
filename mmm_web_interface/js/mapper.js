@@ -8,7 +8,8 @@ export const ACT = {
   NOTE_TOGGLE: 18, PITCH_RAMP: 19, MOD_RAMP: 20, CC_RAMP: 21, // 1.48, button-mode parity
   PANIC: 22, OCTAVE: 23, // 1.49, button-mode parity
   PLOCK_CLEAR: 24, // 1.59
-  PRESET: 25 // 1.102
+  PRESET: 25, // 1.102
+  CH_MUTE: 26, CH_SOLO: 27 // 2.28
 };
 
 export const ACTION_TYPES = [
@@ -37,7 +38,9 @@ export const ACTION_TYPES = [
   { v: ACT.PANIC, l: 'Panic' },
   { v: ACT.OCTAVE, l: 'Octave Up/Down' },
   { v: ACT.PLOCK_CLEAR, l: 'Clear P-Locks' },
-  { v: ACT.PRESET, l: 'Preset' }
+  { v: ACT.PRESET, l: 'Preset' },
+  { v: ACT.CH_MUTE, l: 'Ch Mute' },
+  { v: ACT.CH_SOLO, l: 'Ch Solo' }
 ];
 
 // The Preset action (1.102): the next or previous slot, or one slot by number. Values are what the firmware reads.
@@ -69,6 +72,7 @@ export function defaultAction(type = ACT.NONE) {
     case ACT.MOD_RAMP: return { type, a: 0, b: 6 };
     case ACT.CC_RAMP: return { type, a: 20, b: 6 };
     case ACT.OCTAVE: return { type, a: 1, b: 0 }; // up, momentary
+    case ACT.CH_MUTE: case ACT.CH_SOLO: return { type, a: 0, b: 2 }; // channel 1, this route, Toggle
     default: return { type, a: 0, b: 0 };
   }
 }
@@ -79,7 +83,7 @@ export function actionToBytes(act) {
 }
 
 export function bytesToAction(b, o) {
-  const type = b[o] <= ACT.PRESET ? b[o] : ACT.NONE;
+  const type = b[o] <= ACT.CH_SOLO ? b[o] : ACT.NONE;
   return { type, a: (b[o + 1] || 0) & 0x7F, b: (b[o + 2] || 0) & 0x7F, c: (b[o + 3] || 0) & 0x7F };
 }
 
@@ -209,6 +213,11 @@ export function actionEditorHtml(act, attrs, noteSelectOptions, showColor, divis
     case ACT.CC_RAMP:
       fields = num('a', act.a, 0, 127, 'CC', 'CC number') + field('b', rampLengthSelect(act.b, divisions));
       break;
+    case ACT.CH_MUTE: case ACT.CH_SOLO:
+      fields = field('a', `<select title="Channel">${Array.from({ length: 16 }, (_, c) => opt(c, act.a, `Ch ${c + 1}`)).join('')}</select>`) +
+        field('toggle', `<select>${opt(0, (act.b >> 1) & 1, 'Momentary')}${opt(1, (act.b >> 1) & 1, 'Toggle')}</select>`) +
+        `<label class="switch switch-green action-switch">${field('global', `<input type="checkbox" ${act.b & 1 ? 'checked' : ''}>`)}<span class="switch-track"><span class="switch-thumb"></span></span><span class="switch-label">Global</span></label>`;
+      break;
     case ACT.OCTAVE:
       fields = field('a', `<select>${opt(1, act.a, 'Up')}${opt(0, act.a, 'Down')}</select>`) +
         field('b', `<select>${opt(0, act.b, 'Momentary')}${opt(1, act.b, 'Toggle')}</select>`);
@@ -231,6 +240,8 @@ export function applyActionField(act, field, raw) {
     Object.assign(act, defaultAction(v));
     return true;
   }
+  if (field === 'global') { act.b = (act.b & 2) | (v ? 1 : 0); return false; } // Ch Mute and Ch Solo keep both in b
+  if (field === 'toggle') { act.b = (act.b & 1) | (v ? 2 : 0); return false; }
   act[field] = Math.min(127, Math.max(0, v));
   return false;
 }
