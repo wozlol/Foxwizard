@@ -56,7 +56,7 @@ export const LOOPER_ACTIONS = ['1-Button', 'Play/Arm/Rec', 'Stop/Clear/Undo', 'P
 
 // The mapper's Stutter Length action (1.48): bar fractions, measured against the actual time
 // signature, rather than the arp-style musical divisions the route's own Stutter squares use.
-export const STUTTER_LENGTHS = ['1/8 bar', '1/4 bar', '1/2 bar', '1 bar', '2 bars', '4 bars'];
+export const STUTTER_LENGTHS = ['1/8 bar', '1/4 bar', '1/2 bar', '1 bar', '2 bars', '4 bars', '1/16 bar', '1/32 bar']; // 1/16 and 1/32 from 2.32, numbered after the rest
 
 export const MAP_ENTRIES = 16;
 
@@ -199,7 +199,7 @@ export function actionEditorHtml(act, attrs, noteSelectOptions, showColor, divis
       fields = field('a', `<select>${opt(1, act.a, 'Up')}${opt(0, act.a, 'Down')}</select>`);
       break;
     case ACT.STUTTER_LENGTH:
-      fields = field('a', `<select>${STUTTER_LENGTHS.map((l, i) => opt(i, act.a, l)).join('')}</select>`);
+      fields = field('a', `<select>${[7, 6, 0, 1, 2, 3, 4, 5].map((i) => opt(i, act.a, STUTTER_LENGTHS[i])).join('')}</select>`); // shortest first
       break;
     case ACT.NOTE_TOGGLE:
       fields = field('a', `<select title="Note">${noteSelectOptions(act.a)}</select>`);

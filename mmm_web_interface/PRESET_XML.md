@@ -255,7 +255,7 @@ Used by Note to Feature, CC to Feature and Launchpad buttons. `a` and `b` are 0 
 | `Octave Up/Down` | 1 up, 0 down | 0 momentary, 1 toggle |
 | `Arp Div Up/Down` | 1 up, 0 down | |
 | `Echo On/Off` | | |
-| `Stutter Length` | 0 1/8 bar, 1 1/4 bar, 2 1/2 bar, 3 1 bar, 4 2 bars, 5 4 bars | |
+| `Stutter Length` | 0 1/8 bar, 1 1/4 bar, 2 1/2 bar, 3 1 bar, 4 2 bars, 5 4 bars, 6 1/16 bar, 7 1/32 bar | |
 | `LP Quad` | | |
 | `Pitch Ramp` | 1 up, 0 down | 0 Instant, or a Division Index plus 1 |
 | `Mod Ramp` | | 0 Instant, or a Division Index plus 1 |

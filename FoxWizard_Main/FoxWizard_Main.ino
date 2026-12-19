@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 31;
+constexpr uint8_t FW_VERSION_MINOR = 32;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -796,7 +796,7 @@ fw::HistoryRepeater stutterRepeater;
 uint16_t stutterRouteIdx = 0xFFFF;
 // Squares held, last pressed on top. ARP_SQUARES = the default square. ARP_SQUARES+1 and up = the
 // mapper's Stutter Length action (1/8, 1/4, 1/2, 1, 2 bars), bypassing the route's own squares.
-constexpr uint8_t STUTTER_LENGTH_PRESETS = 6; // 1/8, 1/4, 1/2, 1, 2, 4 bars
+constexpr uint8_t STUTTER_LENGTH_PRESETS = 8; // 1/8, 1/4, 1/2, 1, 2, 4 bars, then 1/16 and 1/32 (2.32)
 // Stutter's own division codes past the 19 musical divisions (divisionPlus1 20 and 21), 1.58.
 constexpr uint8_t STUTTER_DIV_2_BARS = 20;
 constexpr uint8_t STUTTER_DIV_4_BARS = 21;
@@ -2986,7 +2986,7 @@ fw::MusicalDivision stutterDivision(uint8_t square) {
   return arpDivisionFrom(stutterSettings.divisionPlus1);
 }
 
-// The mapper's Stutter Length action (1.48): 0=1/8 bar, 1=1/4, 2=1/2, 3=1 bar, 4=2 bars, measured
+// The mapper's Stutter Length action (1.48): 0=1/8 bar, 1=1/4, 2=1/2, 3=1 bar, 4=2 bars, 5=4 bars, 6=1/16, 7=1/32 (2.32), measured
 // against the actual time signature rather than a fixed musical division.
 uint32_t stutterPresetLengthUs(uint8_t preset) {
   const uint32_t barUs = (uint32_t)fw::barDurationUs(clockEngine.bpm(), globalSettings.beatsPerBar ? globalSettings.beatsPerBar : 4,
@@ -2997,6 +2997,8 @@ uint32_t stutterPresetLengthUs(uint8_t preset) {
     case 2: return barUs / 2;
     case 4: return barUs * 2;
     case 5: return barUs * 4;
+    case 6: return barUs / 16;
+    case 7: return barUs / 32;
     default: return barUs; // 1 bar
   }
 }

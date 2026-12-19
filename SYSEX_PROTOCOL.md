@@ -357,7 +357,7 @@ Mapped notes and CCs don't pass through. Messages go to the route's outputs and 
 | 12 | Tap Tempo | | | press |
 | 13 | Live Ch Up/Down | 1 up, 0 down | | press: the live out channel steps, wrapping |
 | 14 | Arp Div Up/Down | 1 up, 0 down | | press: the route's arp division steps |
-| 15 | Stutter Length | 0 1/8 bar, 1 1/4, 2 1/2, 3 1 bar, 4 2 bars, 5 4 bars | | press and release, as a Stutter square |
+| 15 | Stutter Length | 0 1/8 bar, 1 1/4, 2 1/2, 3 1 bar, 4 2 bars, 5 4 bars, 6 1/16 bar, 7 1/32 bar (2.32) | | press and release, as a Stutter square |
 | 16 | LP Quad | | | press: Break Off a Quad off and on |
 | 17 | Echo On/Off | | | press |
 | 18 | Note Toggle | note | | press, on and off in turn |

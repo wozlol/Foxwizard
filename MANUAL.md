@@ -289,7 +289,7 @@ Up to 16 Notes and 16 CCs, each set to an action, with Learn. The same action li
 | Octave Up/Down | |
 | Arp Div Up/Down | |
 | Echo On/Off | |
-| Stutter Length | 1/8 bar to 4 bars |
+| Stutter Length | 1/32 bar to 4 bars |
 | LP Quad | turns Break Off a Quad off and on |
 | Looper | any looper action, see Looper |
 | Tap Tempo, Panic, Clear P-Locks | |
