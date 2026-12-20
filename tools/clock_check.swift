@@ -818,6 +818,82 @@ func runLoopBend(_ link: Link) -> Bool {
   return allGood
 }
 
+// A key let go of while the loop sounds the same note (2.37). A route in on channel 1 and out on channel 1, as a Launchpad or a drum
+// pad route keeps its channel, with an arp in Drum Roll at 1/8, and a 1 bar loop at 120 BPM. The take holds note 60 and the arp rolls
+// it. In the overdub 60 is pressed again and let go while the loop's own 60 sounds. Then the loop stops, and nothing may sound after
+// the stop: the route and its arp must have had the Note Off. Both sides of Record After Routes. Loaded into memory only, the unit's
+// own routes, blocks and global settings are put back after.
+func runLoopStuck(_ link: Link) -> Bool {
+  guard let globalBefore = ask(link, 0x10, reply: 0x11), globalBefore.count >= 15 else { print("No answer for the global settings"); return false }
+  guard let countReply = ask(link, 0x20, reply: 0x21), countReply.count >= 2 else { print("No answer for the route count"); return false }
+  let routeCount = Int(countReply[0]) | (Int(countReply[1]) << 7)
+  var savedRoutes: [[UInt8]] = []
+  for i in 0..<routeCount {
+    guard let r = ask(link, 0x22, [UInt8(i & 0x7F), UInt8(i >> 7)], reply: 0x23), r.count > 2 else { print("No answer for route \(i + 1), nothing changed"); return false }
+    savedRoutes.append(unpack7(Array(r.dropFirst(2))))
+  }
+  guard let looperBefore = ask(link, 0x17, [10], reply: 0x18), let arpBefore = ask(link, 0x17, [4], reply: 0x18) else { print("No answer for the looper or arp settings, nothing changed"); return false }
+  var originals: [UInt8: [UInt8]] = [10: unpack7(Array(looperBefore.dropFirst())), 4: unpack7(Array(arpBefore.dropFirst()))]
+  print("Saved the unit's \(routeCount) routes and settings, they are put back after")
+  var globalTest = globalBefore
+  globalTest[6] = 0 // the FoxWizard leads the clock, so the arp steps
+  globalTest[7] = 120; globalTest[8] = 0
+  _ = ask(link, 0x12, globalTest, reply: 0x7E)
+  guard loadTestSetup(link, originals: &originals, subset: []) else { print("could not load the test setup"); return false }
+  defer {
+    restoreAfterTestSetup(link, originals: originals)
+    for r in savedRoutes { _ = ask(link, 0x24, pack7(r), reply: 0x7E) }
+    for (type, bytes) in originals { _ = ask(link, 0x19, [type] + pack7(bytes), reply: 0x7E) } // again, now the routes are back
+    _ = ask(link, 0x12, globalBefore, reply: 0x7E)
+    let back = ask(link, 0x20, reply: 0x21).map { Int($0[0]) | (Int($0[1]) << 7) } ?? -1
+    print("Put back: \(back) routes (had \(routeCount)), blocks and global settings")
+  }
+  var route = testRoutes[1] // the arp route, arp slot 1
+  route[1] = 1; route[2] = 0   // in on channel 1
+  route[9] = 1; route[10] = 0  // out on channel 1
+  route[11] = 64; route[16] = 0
+  route[47] = 1
+  _ = ask(link, 0x24, pack7(route), reply: 0x7E)
+  let arp: [UInt8] = [4, 9, 1, 50, 0, 0, 16, 64] + [UInt8](repeating: 0, count: 40) // Drum Roll, 1/8, gate 50%
+  _ = ask(link, 0x19, [4] + pack7(arp), reply: 0x7E)
+  func tap() { link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 0.04); link.send([0x8F, 120, 0]) }
+  var allGood = true
+  for recordInputs: UInt8 in [0, 1] {
+    let block: [UInt8] = [1, 0, 0, recordInputs, 0, 0, 1, 15, 120, 0, 0, 0, 0] + [UInt8](repeating: 0, count: 35)
+    _ = ask(link, 0x19, [10] + pack7(block), reply: 0x7E)
+    _ = link.drain()
+    tap() // arm
+    Thread.sleep(forTimeInterval: 1.2)
+    var heard: [Received] = []
+    let t0 = Date()
+    func at(_ s: Double) { while Date() < t0.addingTimeInterval(s) { heard += link.drain(); Thread.sleep(forTimeInterval: 0.0005) } }
+    link.send([0x90, 60, 100])         // the take: 60 held, the arp rolls it
+    at(1.1); link.send([0x80, 60, 0])
+    at(2.6); tap()                     // overdub on, the loop plays from 2.0
+    at(4.05); link.send([0x90, 60, 100]) // pressed again, the loop at 0.05
+    at(4.56); link.send([0x80, 60, 0])   // let go at 0.56, while the loop's own 60 from 0.5 sounds
+    at(5.2); tap()                     // overdub off
+    at(6.4); tap(); at(6.5); tap()     // a double tap stops the loop
+    let stopAt = ticksToSec(mach_absolute_time())
+    at(8.0)
+    link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 1.0); link.send([0x8F, 120, 0]) // held: clears the loop
+    Thread.sleep(forTimeInterval: 0.4); heard += link.drain()
+    let label = recordInputs == 1 ? "records inputs" : "records after routes"
+    let notes = heard.filter { $0.bytes.count == 3 && $0.bytes[0] & 0x0F == 0 && ($0.bytes[0] & 0xF0 == 0x90 || $0.bytes[0] & 0xF0 == 0x80) }
+    let onsBefore = notes.filter { $0.time < stopAt && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }.count
+    let onsAfter = notes.filter { $0.time > stopAt + 0.05 && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }
+    var sounding = Set<UInt8>()
+    for n in notes { if n.bytes[0] & 0xF0 == 0x90 && n.bytes[2] > 0 { sounding.insert(n.bytes[1]) } else { sounding.remove(n.bytes[1]) } }
+    let ok = onsBefore > 0 && onsAfter.isEmpty && sounding.isEmpty
+    if !ok { allGood = false }
+    var line = "\(ok ? "PASS" : "FAIL")  \(label): \(onsBefore) notes before the stop, \(onsAfter.count) after it"
+    if !sounding.isEmpty { line += ", left sounding: \(sounding.sorted().map(String.init).joined(separator: " "))" }
+    if onsBefore == 0 { line += ", NOTHING played (no arp or no loop)" }
+    print(line)
+  }
+  return allGood
+}
+
 // Ch Mute and Ch Solo (2.28): a route in on channel 1, out on channel 3, with CC to Feature: CC 20 Ch Mute channel 3, CC 21 Ch Solo
 // channel 5, CC 22 Ch Mute channel 3 Global (all Toggle), CC 23 Ch Mute channel 3 Momentary. After each press a note is played and what comes out on channel 3 is checked, and that
 // muting sends sustain up and All Notes Off first. Loaded into memory only, put back after.
@@ -1348,6 +1424,11 @@ case "peek":
   let l = ask(link, 0x17, [10], reply: 0x18).map { unpack7(Array($0.dropFirst())) } ?? []
   print("routes \(rc), mode \(g.first.map(String.init) ?? "?"), looper \(l.prefix(13).map(String.init).joined(separator: " "))")
   exit(0)
+case "loopstuck":
+  guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
+  let ok = runLoopStuck(link)
+  print(ok ? "LOOP STUCK NOTES: ALL PASS" : "LOOP STUCK NOTES: SOMETHING FAILED")
+  exit(ok ? 0 : 1)
 case "loopbend":
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
   let ok = runLoopBend(link)

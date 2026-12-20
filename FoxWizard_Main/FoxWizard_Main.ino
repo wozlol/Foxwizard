@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 36;
+constexpr uint8_t FW_VERSION_MINOR = 37;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -6048,7 +6048,10 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
       }
     }
     const bool outerSwallowed = noteOffSwallowed; // an action that runs from inside can play loop notes
-    noteOffSwallowed = !isNoteOn && (looperEmitting ? owners != 0 : loopSoundingHas(channel, number));
+    // Your Note Off waits for the loop only when the loop plays back through the routes, where the route holds the note for you
+    // both. A loop recorded after the routes plays straight to the ports and never sends the route its own Note Off, so holding
+    // yours back left the route, and an arp, holding the note forever (2.37).
+    noteOffSwallowed = !isNoteOn && (looperEmitting ? owners != 0 : (loopTagsAreInputs && loopSoundingHas(channel, number)));
     edgeLaunchpadPort = lpPort;
     edgeSkipRoute = lpSkipRoute;
     if (!looperEmitting) heldDispUpdate(inputDevice, channel, number, isNoteOn, data2, lpPort != 0, lpSkipRoute);
