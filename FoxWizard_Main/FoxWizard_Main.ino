@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 35;
+constexpr uint8_t FW_VERSION_MINOR = 36;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -375,6 +375,7 @@ ActivityLed ledUsb = {PIN_LED_USB, LED_USB_MAX, LED_USB_MAX};
 ActivityLed ledIn = {PIN_LED_IN, LED_IN_MAX, LED_IN_MAX};
 
 PendingMsg pending[PORT_COUNT][MAX_PENDING]; // one dedup table per output port
+void flushPending();
 uint8_t pendingCount[PORT_COUNT] = {0};
 
 SysexState dinSysex;
@@ -2463,10 +2464,8 @@ void upsertPending(PendingMsg *table, uint8_t &count, const PendingMsg &msg) {
       return;
     }
   }
-  if (count < MAX_PENDING) {
-    table[count++] = msg;
-  }
-  // else: pathological fan-out beyond MAX_PENDING distinct destinations for one event — dropped.
+  if (count >= MAX_PENDING) flushPending(); // full: what's waiting goes out now, so nothing is dropped. A loop's top with pressure from many pads filled it and lost Note Offs (2.36)
+  table[count++] = msg;
 }
 
 bool routeMatches(const RouteData &r, uint8_t inputDevice, uint8_t channel, MsgKind kind, uint8_t number) {
@@ -3669,6 +3668,13 @@ void looperRelease(void *, uint8_t) {
     looperSend(s.tag, false, s.channel, s.note, 0);
   }
   loopSoundingCount = kept;
+  if (!atTop) { // stopped, undone, redone or cleared: the bend the loop left goes back to center and its pressure to 0, like its notes. Across the top they carry on
+    while (loopBentCount) {
+      const LoopBent b = loopBent[--loopBentCount];
+      if (b.statusHi == 0xE0) looperSendAnalog(b.tag, 0xE0, b.channel, 0x00, 0x40);
+      else looperSendAnalog(b.tag, 0xD0, b.channel, 0, 0);
+    }
+  }
   flushPending();
 }
 
