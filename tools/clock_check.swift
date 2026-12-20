@@ -830,7 +830,7 @@ func runLoopBend(_ link: Link) -> Bool {
 // it. In the overdub 60 is pressed again and let go while the loop's own 60 sounds. Then the loop stops, and nothing may sound after
 // the stop: the route and its arp must have had the Note Off. Both sides of Record After Routes. Loaded into memory only, the unit's
 // own routes, blocks and global settings are put back after.
-func runLoopStuck(_ link: Link) -> Bool {
+func runLoopStuck(_ link: Link, keepLoop: Bool = false) -> Bool {
   guard let globalBefore = ask(link, 0x10, reply: 0x11), globalBefore.count >= 15 else { print("No answer for the global settings"); return false }
   guard let countReply = ask(link, 0x20, reply: 0x21), countReply.count >= 2 else { print("No answer for the route count"); return false }
   let routeCount = Int(countReply[0]) | (Int(countReply[1]) << 7)
@@ -868,8 +868,9 @@ func runLoopStuck(_ link: Link) -> Bool {
   for recordInputs: UInt8 in [0, 1] {
     let block: [UInt8] = [1, 0, 0, recordInputs, 0, 0, 1, 15, 120, 0, 0, 0, 0] + [UInt8](repeating: 0, count: 35)
     _ = ask(link, 0x19, [10] + pack7(block), reply: 0x7E)
+    Thread.sleep(forTimeInterval: 1.0) // the keyboard applies new settings a moment after it answers
     _ = link.drain()
-    tap() // arm
+    if !args.contains("--no-arm") { tap() } // arm. --no-arm leaves it out, as if the press was missed
     Thread.sleep(forTimeInterval: 1.2)
     var heard: [Received] = []
     let t0 = Date()
@@ -884,7 +885,9 @@ func runLoopStuck(_ link: Link) -> Bool {
     let stopAt = ticksToSec(mach_absolute_time())
     at(8.0)
     let clearAt = ticksToSec(mach_absolute_time()) // the clear's press starts the stopped loop for a moment, so the check ends here
-    link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 1.0); link.send([0x8F, 120, 0]) // held: clears the loop
+    if !(keepLoop && recordInputs == 1) { // --keep leaves the last loop in place, so the next run starts on a loop that is already there
+      link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 1.0); link.send([0x8F, 120, 0]) // held: clears the loop
+    }
     Thread.sleep(forTimeInterval: 0.4); heard += link.drain()
     let label = recordInputs == 1 ? "records inputs" : "records after routes"
     let notes = heard.filter { $0.bytes.count == 3 && $0.bytes[0] & 0x0F == 0 && ($0.bytes[0] & 0xF0 == 0x90 || $0.bytes[0] & 0xF0 == 0x80) }
@@ -898,6 +901,10 @@ func runLoopStuck(_ link: Link) -> Bool {
     sounding.formUnion(soundingAtClear) // left down after the stop, or after the clear
     let ok = onsBefore > 0 && onsAfter.isEmpty && sounding.isEmpty
     if !ok { allGood = false }
+    if !ok && args.contains("--trace") { // every ch1 note from 1 s before the stop, in seconds from the stop
+      print("  " + notes.filter { $0.time > stopAt - 1.0 }.map { String(format: "%@%d %+.2f", $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 ? "on" : "off", $0.bytes[1], $0.time - stopAt) }.joined(separator: ", "))
+      print(String(format: "  the clear was at %+.2f", clearAt - stopAt))
+    }
     var line = "\(ok ? "PASS" : "FAIL")  \(label): \(onsBefore) notes before the stop, \(onsAfter.count) after it"
     if !sounding.isEmpty { line += ", left sounding: \(sounding.sorted().map(String.init).joined(separator: " "))" }
     if onsBefore == 0 { line += ", NOTHING played (no arp or no loop)" }
@@ -1438,7 +1445,7 @@ case "peek":
   exit(0)
 case "loopstuck":
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
-  let ok = runLoopStuck(link)
+  let ok = runLoopStuck(link, keepLoop: args.contains("--keep"))
   print(ok ? "LOOP STUCK NOTES: ALL PASS" : "LOOP STUCK NOTES: SOMETHING FAILED")
   exit(ok ? 0 : 1)
 case "loopbend":
