@@ -322,7 +322,7 @@ Each button lights to show what its action is doing, in a color from a fixed set
 | Looper: Double, Half | blinks the loop's length in bars when pressed. Then the one it's moved toward is lit, green after one step from where the loop started, yellow after two, red after three or more, and neither at the start. A loop starts from its own take. Before there's a loop they start from the Length setting. Clearing the loop goes back to the start. |
 | Note Delete, and any button | held |
 | Live Ch, Octave Up/Down | that channel or octave is on |
-| Ch Mute, Ch Solo | the channel is muted (red) or soloed (amber) |
+| Ch Mute, Ch Solo | the channel is muted (red) or soloed (green). While a channel is soloed, the other Ch Solo buttons are yellow |
 | Live Ch Up/Down | lit the way the channel has moved from the route's own: green after one step, yellow after two, orange after three, red after four or more. Up counts channels 1 to 8. From channel 9 the Down button counts the way back, 16 is one step, and neither is lit at the route's own channels |
 | LP Quad, Note Toggle, CC Toggle | on |
 
