@@ -2,11 +2,11 @@ FoxWizard firmware, the current release
 
 These are the three firmware files that run on a FoxWizard, the same ones woz.lol/fox installs. Every FoxWizard runs the main firmware. The Hella also runs the other two.
 
-foxwizard-firmware-2.24.uf2        Main firmware 2.24, every FoxWizard. Source: FoxWizard_Main, tag v2.24.
+foxwizard-firmware-2.38.uf2        Main firmware 2.38, every FoxWizard. Source: FoxWizard_Main, tag v2.38.
 foxwizard-host-13.uf2              USB Host side 13, the Hella's right USB port. Source: FoxWizard_USB_Host.
-foxwizard-bluetooth-17-full.bin    Bluetooth side 17, the Hella's Bluetooth and left USB port. Source: FoxWizard_Bluetooth, tag bluetooth-17.
+foxwizard-bluetooth-18-full.bin    Bluetooth side 18, the Hella's Bluetooth and left USB port. Source: FoxWizard_Bluetooth, tag bluetooth-18.
 
-The USB Host side file is tested on hardware. Bluetooth side 17 runs the link on either GPIO44/43 or GPIO13/12, tested on hardware on both wirings. Main firmware 2.24 is tested on hardware.
+The USB Host side file is tested on hardware. Bluetooth side 18 is tested on hardware. Main firmware 2.38 is tested on hardware.
 
 The easy way: open https://woz.lol/fox/ in Chrome, connect the FoxWizard, and click the yellow badge, then Update Now. It updates all three.
 
