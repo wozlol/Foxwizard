@@ -605,7 +605,14 @@ let testBlocks: [(type: UInt8, bytes: [UInt8])] = [
 ]
 
 // Loads the test setup, remembering the blocks it replaces. False when the unit already has routes.
-func loadTestSetup(_ link: Link, originals: inout [UInt8: [UInt8]], subset: [Int] = [0, 1, 2, 3, 4]) -> Bool {
+func loadTestSetup(_ link: Link, originals: inout [UInt8: [UInt8]], subset: [Int] = [0, 1, 2, 3, 4], unitRoutesSaved: Bool = false) -> Bool {
+  // The test setup replaces every route, and restoreAfterTestSetup leaves none. Only a test that saves and puts back the unit's own routes may
+  // run on a unit that has some.
+  if !unitRoutesSaved {
+    guard let c = ask(link, 0x20, reply: 0x21), c.count >= 2 else { print("No answer for the route count"); return false }
+    let n = Int(c[0]) | (Int(c[1]) << 7)
+    if n > 0 { print("The unit has \(n) routes. This test would clear them and not put them back, so it does not run. Use a unit with no routes"); return false }
+  }
   for b in testBlocks {
     guard let r = ask(link, 0x17, [b.type], reply: 0x18) else { return false }
     originals[b.type] = unpack7(Array(r.dropFirst()))
@@ -839,7 +846,7 @@ func runLoopStuck(_ link: Link) -> Bool {
   globalTest[6] = 0 // the FoxWizard leads the clock, so the arp steps
   globalTest[7] = 120; globalTest[8] = 0
   _ = ask(link, 0x12, globalTest, reply: 0x7E)
-  guard loadTestSetup(link, originals: &originals, subset: []) else { print("could not load the test setup"); return false }
+  guard loadTestSetup(link, originals: &originals, subset: [], unitRoutesSaved: true) else { print("could not load the test setup"); return false }
   defer {
     restoreAfterTestSetup(link, originals: originals)
     for r in savedRoutes { _ = ask(link, 0x24, pack7(r), reply: 0x7E) }
@@ -876,14 +883,19 @@ func runLoopStuck(_ link: Link) -> Bool {
     at(6.4); tap(); at(6.5); tap()     // a double tap stops the loop
     let stopAt = ticksToSec(mach_absolute_time())
     at(8.0)
+    let clearAt = ticksToSec(mach_absolute_time()) // the clear's press starts the stopped loop for a moment, so the check ends here
     link.send([0x9F, 120, 100]); Thread.sleep(forTimeInterval: 1.0); link.send([0x8F, 120, 0]) // held: clears the loop
     Thread.sleep(forTimeInterval: 0.4); heard += link.drain()
     let label = recordInputs == 1 ? "records inputs" : "records after routes"
     let notes = heard.filter { $0.bytes.count == 3 && $0.bytes[0] & 0x0F == 0 && ($0.bytes[0] & 0xF0 == 0x90 || $0.bytes[0] & 0xF0 == 0x80) }
     let onsBefore = notes.filter { $0.time < stopAt && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }.count
-    let onsAfter = notes.filter { $0.time > stopAt + 0.05 && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }
-    var sounding = Set<UInt8>()
-    for n in notes { if n.bytes[0] & 0xF0 == 0x90 && n.bytes[2] > 0 { sounding.insert(n.bytes[1]) } else { sounding.remove(n.bytes[1]) } }
+    let onsAfter = notes.filter { $0.time > stopAt + 0.05 && $0.time < clearAt && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }
+    var sounding = Set<UInt8>(), soundingAtClear = Set<UInt8>()
+    for n in notes {
+      if n.bytes[0] & 0xF0 == 0x90 && n.bytes[2] > 0 { sounding.insert(n.bytes[1]) } else { sounding.remove(n.bytes[1]) }
+      if n.time < clearAt { soundingAtClear = sounding }
+    }
+    sounding.formUnion(soundingAtClear) // left down after the stop, or after the clear
     let ok = onsBefore > 0 && onsAfter.isEmpty && sounding.isEmpty
     if !ok { allGood = false }
     var line = "\(ok ? "PASS" : "FAIL")  \(label): \(onsBefore) notes before the stop, \(onsAfter.count) after it"
