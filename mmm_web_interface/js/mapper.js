@@ -118,17 +118,17 @@ export function bytesToLpActions(b) {
 }
 
 // Defaults, left to right: Top 1-8 then Side 1-8 (indices 0-7, 8-15). Updated in 1.97 to the layout in use: Live Ch Down and
-// Up, the six Stutter lengths along the top, and the loop's layer, size, quad and transport buttons down the side.
+// Up, the six Stutter lengths along the top (1 bar down to 1/32 from 2.38), and the loop's layer, size, quad and transport buttons down the side.
 export function defaultLpActions() {
   return [
     { type: ACT.LIVE_CHANNEL_STEP, a: 0, b: 0 },   // Top 1: Live Ch Down
     { type: ACT.LIVE_CHANNEL_STEP, a: 1, b: 0 },   // Top 2: Live Ch Up
-    { type: ACT.STUTTER_LENGTH, a: 5, b: 0 },      // Top 3: Stutter 4 bars
-    { type: ACT.STUTTER_LENGTH, a: 4, b: 0 },      // Top 4: Stutter 2 bars
-    { type: ACT.STUTTER_LENGTH, a: 3, b: 0 },      // Top 5: Stutter 1 bar
-    { type: ACT.STUTTER_LENGTH, a: 2, b: 0 },      // Top 6: Stutter 1/2 bar
-    { type: ACT.STUTTER_LENGTH, a: 1, b: 0 },      // Top 7: Stutter 1/4 bar
-    { type: ACT.STUTTER_LENGTH, a: 0, b: 0 },      // Top 8: Stutter 1/8 bar
+    { type: ACT.STUTTER_LENGTH, a: 3, b: 0 },      // Top 3: Stutter 1 bar
+    { type: ACT.STUTTER_LENGTH, a: 2, b: 0 },      // Top 4: Stutter 1/2 bar
+    { type: ACT.STUTTER_LENGTH, a: 1, b: 0 },      // Top 5: Stutter 1/4 bar
+    { type: ACT.STUTTER_LENGTH, a: 0, b: 0 },      // Top 6: Stutter 1/8 bar
+    { type: ACT.STUTTER_LENGTH, a: 6, b: 0 },      // Top 7: Stutter 1/16 bar
+    { type: ACT.STUTTER_LENGTH, a: 7, b: 0 },      // Top 8: Stutter 1/32 bar
     { type: ACT.LOOPER, a: 10, b: 0 },             // Side 1: Layer Undo
     { type: ACT.LOOPER, a: 11, b: 0 },             // Side 2: Layer Redo
     { type: ACT.LOOPER, a: 12, b: 0 },             // Side 3: Double

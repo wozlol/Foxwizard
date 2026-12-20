@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 37;
+constexpr uint8_t FW_VERSION_MINOR = 38;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -1546,9 +1546,9 @@ uint8_t *featureBlockData(uint8_t type, uint8_t &size) {
 // defaultLpActions() is the same list, so Reset to Defaults there matches a factory reset here.
 const MapAction LP_DEFAULT_ACTIONS[LAUNCHPAD_BUTTONS] = {
   {ACT_LIVE_CHANNEL_STEP, 0, 0, 0}, {ACT_LIVE_CHANNEL_STEP, 1, 0, 0}, // Live Ch Down, Up
-  {ACT_STUTTER_LENGTH, 5, 0, 0}, {ACT_STUTTER_LENGTH, 4, 0, 0},         // Stutter 4 bars, 2 bars
   {ACT_STUTTER_LENGTH, 3, 0, 0}, {ACT_STUTTER_LENGTH, 2, 0, 0},         // Stutter 1 bar, 1/2 bar
   {ACT_STUTTER_LENGTH, 1, 0, 0}, {ACT_STUTTER_LENGTH, 0, 0, 0},         // Stutter 1/4 bar, 1/8 bar
+  {ACT_STUTTER_LENGTH, 6, 0, 0}, {ACT_STUTTER_LENGTH, 7, 0, 0},         // Stutter 1/16 bar, 1/32 bar (2.38)
   {ACT_LOOPER, LOOP_ACT_UN_OVERDUB, 0, 0}, {ACT_LOOPER, LOOP_ACT_RE_OVERDUB, 0, 0}, // Layer Undo, Layer Redo
   {ACT_LOOPER, LOOP_ACT_DOUBLE, 0, 0}, {ACT_LOOPER, LOOP_ACT_HALF, 0, 0},           // Double, Half
   {ACT_QUAD_TOGGLE, 0, 0, 0}, {ACT_LOOPER, LOOP_ACT_NOTE_DELETE, 0, 0},             // LP Quad, Looper Note Delete
