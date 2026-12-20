@@ -121,7 +121,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 33;
+constexpr uint8_t FW_VERSION_MINOR = 34;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -3267,9 +3267,9 @@ bool looperMapHeld = false; // a mapped Looper Button action held down, holds li
 struct LoopSounding { uint16_t tag; uint8_t channel; uint8_t note; uint8_t count; uint8_t carry; };
 LoopSounding loopSounding[96];
 uint8_t loopSoundingCount = 0;
-// Where the loop's playback left pitch bend off center: it goes back to center when the loop lets go of its notes (2.32).
-struct LoopBent { uint16_t tag; uint8_t channel; };
-LoopBent loopBent[16];
+// Where the loop's playback left pitch bend off center or channel pressure above 0: it goes back when the loop lets go of its notes (2.34).
+struct LoopBent { uint16_t tag; uint8_t channel; uint8_t statusHi; };
+LoopBent loopBent[32];
 uint8_t loopBentCount = 0;
 
 enum : uint8_t { LS_CLEARED = 0, LS_ARMED, LS_RECORDING, LS_PLAYING, LS_STOPPED };
@@ -3581,12 +3581,12 @@ void looperSendCc(uint16_t tag, uint8_t channel, uint8_t number, uint8_t value) 
 // Pitch bend and pressure, replayed where they were recorded: in through the routes (the arp that takes its velocity from the
 // pressure included, 1.87), or out of the ports they went to (2.25).
 void looperSendAnalog(uint16_t tag, uint8_t statusHi, uint8_t channel, uint8_t data1, uint8_t data2) {
-  if (statusHi == 0xE0) {
+  if (statusHi == 0xE0 || statusHi == 0xD0) {
     uint8_t k = 0;
-    while (k < loopBentCount && !(loopBent[k].tag == tag && loopBent[k].channel == channel)) ++k;
-    const bool centered = data1 == 0 && data2 == 0x40;
-    if (centered && k < loopBentCount) loopBent[k] = loopBent[--loopBentCount];
-    else if (!centered && k == loopBentCount && loopBentCount < 16) loopBent[loopBentCount++] = {tag, channel};
+    while (k < loopBentCount && !(loopBent[k].tag == tag && loopBent[k].channel == channel && loopBent[k].statusHi == statusHi)) ++k;
+    const bool atRest = statusHi == 0xE0 ? (data1 == 0 && data2 == 0x40) : data1 == 0;
+    if (atRest && k < loopBentCount) loopBent[k] = loopBent[--loopBentCount];
+    else if (!atRest && k == loopBentCount && loopBentCount < 32) loopBent[loopBentCount++] = {tag, channel, statusHi};
   }
   looperEmitting = true;
   const uint8_t len = statusHi == 0xD0 ? 2 : 3;
@@ -3669,8 +3669,12 @@ void looperRelease(void *, uint8_t) {
     looperSend(s.tag, false, s.channel, s.note, 0);
   }
   loopSoundingCount = kept;
-  if (!atTop) { // stopped, undone, redone or cleared: the bend the loop left goes back to center, like its notes. Across the top it carries on
-    while (loopBentCount) { const LoopBent b = loopBent[--loopBentCount]; looperSendAnalog(b.tag, 0xE0, b.channel, 0x00, 0x40); }
+  if (!atTop) { // stopped, undone, redone or cleared: the bend the loop left goes back to center and its pressure to 0, like its notes. Across the top they carry on
+    while (loopBentCount) {
+      const LoopBent b = loopBent[--loopBentCount];
+      if (b.statusHi == 0xE0) looperSendAnalog(b.tag, 0xE0, b.channel, 0x00, 0x40);
+      else looperSendAnalog(b.tag, 0xD0, b.channel, 0, 0);
+    }
   }
   flushPending();
 }
