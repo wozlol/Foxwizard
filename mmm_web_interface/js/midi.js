@@ -593,10 +593,10 @@ export class DeviceLink extends EventTarget {
     if (this.connected || this._connecting) return;
     let foundInput = null, foundOutput = null;
     for (const input of this.access.inputs.values()) {
-      if (/foxwizard/i.test(input.name || '')) { foundInput = input; break; }
+      if (/foxwizard|noface/i.test(input.name || '')) { foundInput = input; break; }
     }
     for (const output of this.access.outputs.values()) {
-      if (/foxwizard/i.test(output.name || '')) { foundOutput = output; break; }
+      if (/foxwizard|noface/i.test(output.name || '')) { foundOutput = output; break; }
     }
     if (!foundInput || !foundOutput) {
       this.emit('status', { state: 'disconnected' });
