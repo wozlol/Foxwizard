@@ -304,7 +304,7 @@ A division square: `<division value="1/8" trigger="note" channel="1" number="48"
 | `level` | 1 to 100 percent | 70 |
 | `afterRoute` | true after the route's changes, false before | true |
 | `latching` | squares latch, false is momentary | true |
-| `global` | Global Echo | false |
+| `global` | Global Echo (All Ch) | false |
 | `bounce` | -8 to 8 | 0 |
 | `naturalFade` | boolean | false |
 | `trigger`, `triggerChannel`, `triggerNumber` | as in Arps, turns Echo off and on | none |
@@ -319,7 +319,7 @@ A division square: `<division value="1/8" trigger="note" channel="1" number="48"
 | `runoutBars` | `off`, 2, 4, 8 or 16. Other numbers round up | `off` |
 | `afterRoute` | as in Echo | true |
 | `latching` | squares latch | false |
-| `global` | Global Stutter | false |
+| `global` | Global Stutter (All Ch) | false |
 | `trigger`, `triggerChannel`, `triggerNumber` | as in Arps | none |
 
 ## Looper

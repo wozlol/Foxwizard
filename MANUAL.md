@@ -241,7 +241,7 @@ Each note the route plays repeats at the echo division, fading out.
 
 | Setting | What it does |
 |---|---|
-| Global Echo | echoes everything the FoxWizard sends, not just this route |
+| Global Echo (All Ch) | echoes everything the FoxWizard sends, not just this route |
 | Echo Latching | on (default): a trigger press turns Echo off and on, or latches a division. Off: Echo sounds only while a square is held. |
 | Echo After Route | on (default): echoes what the route sends. Off: echoes the notes coming in, so the repeats go through the route too (arped, scaled). |
 | Repeats | 1-32, each a step quieter than the last |
@@ -256,7 +256,7 @@ Pressing a division square repeats that length of what was just played, over and
 
 | Setting | What it does |
 |---|---|
-| Global Stutter | stutters everything the FoxWizard sends, not just this route |
+| Global Stutter (All Ch) | stutters everything the FoxWizard sends, not just this route |
 | Stutter Latching | off (default): stutters while a square is held. On: a press starts it, the same press again stops it. |
 | Stutter After Route | on (default): stutters what the route sends. Off: stutters the notes coming in, so the repeats go through the route too. |
 | Runout Bars | Off (default), or stop by itself after 2, 4, 8 or 16 bars |

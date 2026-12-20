@@ -2876,7 +2876,7 @@ function echoSectionHtml(route, index) {
   return `<div class="${featureRowClass(true)}">
       <div class="feature-head">
         ${switchHtml(index, 'echoOn', true, 'Echo', 'switch-red')}
-        ${switchHtml(index, 'echoGlobal', !!e.global, 'Global Echo')}
+        ${switchHtml(index, 'echoGlobal', !!e.global, 'Global Echo (All Ch)')}
         ${switchHtml(index, 'echoLatching', e.latching !== false, 'Echo Latching')}
         ${e.global ? '' : switchHtml(index, 'echoAfter', e.afterRoute !== false, 'Echo After Route')}
       </div>
@@ -2900,7 +2900,7 @@ function stutterSectionHtml(route, index) {
   return `<div class="${featureRowClass(true)}">
       <div class="feature-head">
         ${switchHtml(index, 'stutterOn', true, 'Stutter', 'switch-red')}
-        ${switchHtml(index, 'stutterGlobal', !!st.global, 'Global Stutter')}
+        ${switchHtml(index, 'stutterGlobal', !!st.global, 'Global Stutter (All Ch)')}
         ${switchHtml(index, 'stutterLatching', !!st.latching, 'Stutter Latching')}
         ${st.global ? '' : switchHtml(index, 'stutterAfter', st.afterRoute !== false, 'Stutter After Route')}
       </div>
