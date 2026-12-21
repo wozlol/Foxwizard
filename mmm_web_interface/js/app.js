@@ -1173,6 +1173,7 @@ function resetBle() {
 
 // The slots a Bluetooth device may take, in the order the unit tries them.
 const BLE_SLOT_ORDER = [8, 5, 6, 7];
+const BLE_HOSTS_MAX = 2; // Bluetooth devices connected at once, BLE_HOSTS_MAX in the Bluetooth side's board_config.h
 
 function renderBluetoothRow() {
   bluetoothRow.hidden = !blePresent;
@@ -1189,7 +1190,7 @@ function renderBluetoothRow() {
     : [
       // With the Bluetooth-side USB port as a Device, a computer on it and a Bluetooth phone or computer share one port
       `${i.usbHost ? 'BLE Device' : 'BLE Device or USB Device'}: ${i.deviceConnected ? 'connected' : 'waiting for a phone or computer'}`,
-      `${bleConnected} Bluetooth device${bleConnected === 1 ? '' : 's'} connected`
+      `${bleConnected}/${BLE_HOSTS_MAX} Bluetooth devices connected`
     ].join(' · ');
   let note = '';
   if (i.radioOff) note = '<p class="ble-note">The Bluetooth radio is off. No Bluetooth devices connect and the FoxWizard is not visible to phones. Turn the radio on to use Bluetooth.</p>';
@@ -1201,6 +1202,11 @@ function renderBluetoothRow() {
       <h2 class="ble-row-heading">BLUETOOTH</h2>
       <span class="ble-state">${state}</span>
       <button type="button" class="btn btn-ghost btn-tiny" data-ble-action="learn" ${full || i.radioOff ? 'disabled' : ''}>${i.learning ? 'Stop Adding' : 'Add Bluetooth Device'}</button>
+    </div>
+    <div class="ble-row-sub">
+      ${devices.length ? `<ul class="ble-devices">${devices.map(({ slot, rec }) => `<li class="ble-device${rec.connected ? '' : ' ble-device-gone'}">
+        <span class="ble-dot${rec.connected ? ' ble-dot-on' : ''}"></span><span>${escapeHtml(rec.name || 'Bluetooth device')}</span>
+        <button type="button" class="btn btn-ghost btn-tiny" data-ble-forget="${slot}">Forget</button></li>`).join('')}</ul>` : ''}
       <div class="ble-switches">
         ${device.protocolVersion >= 10 ? `<label class="ble-usb" title="Turns Bluetooth off completely. With it off no Bluetooth device connects and phones cannot see the FoxWizard. Bluetooth restarts when this changes.">
           <span>Bluetooth Radio</span>
@@ -1218,10 +1224,7 @@ function renderBluetoothRow() {
         </label>
       </div>
     </div>
-    ${note}
-    ${devices.length ? `<ul class="ble-devices">${devices.map(({ slot, rec }) => `<li class="ble-device${rec.connected ? '' : ' ble-device-gone'}">
-        <span class="ble-dot${rec.connected ? ' ble-dot-on' : ''}"></span><span>${escapeHtml(rec.name || 'Bluetooth device')}</span>
-        <button type="button" class="btn btn-ghost btn-tiny" data-ble-forget="${slot}">Forget</button></li>`).join('')}</ul>` : ''}`;
+    ${note}`;
 }
 
 bluetoothRow.addEventListener('change', async (e) => {
@@ -2661,6 +2664,7 @@ function renderRouteCard(route, index, animateStaple) {
   const pressureOn = !!(route.typeFlags & DATA_TYPE_BITS.pressure);
   const pressureMapOn = !!route.cpMapEnabled;
   const collapsed = !!route._collapsed;
+  const toggles = collapsed ? null : toggleRowsHtml(route, index);
 
   const headerCenter = collapsed
     ? `<div class="route-collapsed-info" data-route-index="${index}" data-action="expand" title="Click to expand">
@@ -2774,10 +2778,11 @@ function renderRouteCard(route, index, animateStaple) {
               </div>
               <p class="note-hint cc-map-hint">CC range now begins with this CC.</p>
             </div>
-            ${toggleRowsHtml(route, index)}
+            ${toggles.off}
           </div>
         </div>
       </div>
+      ${toggles.on ? `<div class="route-features-on">${toggles.on}</div>` : ''}
     </div>`}
   </div>`;
 }
@@ -2825,7 +2830,7 @@ function countBits(mask) {
 
 // ============================================================================================
 // Route features (firmware 1.6 and later). Each one is a switch on the route's output side, with its
-// controls hidden while it's off. Only one route can have Note to CC on.
+// controls hidden while it's off. A feature that is on opens below both columns. Only one route can have Note to CC on.
 // ============================================================================================
 function featuresSupported() {
   return !device.connected || device.protocolVersion >= 4;
@@ -3360,7 +3365,8 @@ function toggleRowsHtml(route, index) {
       echoSectionHtml(route, index), stutterSectionHtml(route, index), plockSectionHtml(route, index)];
     for (const html of sections) rows.push([html.trimStart().startsWith(`<div class="${featureRowClass(true)}"`), html]);
   }
-  return rows.filter(r => !r[0]).map(r => r[1]).join('') + rows.filter(r => r[0]).map(r => r[1]).join('');
+  // Off ones stay in the output column. On ones open below both columns and pile up on both sides.
+  return { off: rows.filter(r => !r[0]).map(r => r[1]).join(''), on: rows.filter(r => r[0]).map(r => r[1]).join('') };
 }
 function featureRowClass(on) {
   return on ? 'field-row field-row-wide feature-open' : 'field-row';

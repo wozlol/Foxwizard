@@ -823,18 +823,15 @@ button.connection-pill.connecting { cursor: default; transform: none; }
 .route-io-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 16px 36px;
   margin-bottom: 14px;
 }
-/* Divider between Input/Output only while they're actually side by side — on the stacked mobile
-   layout it would just be a stray line above the Output section. */
-.route-output-col {
-  border-left: 1px solid var(--box-border);
-  padding-left: 20px;
-}
+/* Features that are on, below both columns, piled up on both sides with the same column widths. */
+.route-features-on { columns: 2; column-gap: 36px; }
+.route-features-on > * { break-inside: avoid; }
 @media (max-width: 720px) {
   .route-io-columns { grid-template-columns: 1fr; }
-  .route-output-col { border-left: none; padding-left: 0; }
+  .route-features-on { columns: 1; }
 }
 .route-io-columns h3 {
   margin: 0 0 10px;
@@ -1063,7 +1060,7 @@ body.dragging-active { overflow: hidden; }
 .field-row-cols { grid-auto-flow: row dense; } /* off feature switches pack two to a row */
 .chord-positions { margin-top: 8px; }
 
-/* Launchpad round buttons, inside a route's output column. Each button's action can carry a value
+/* Launchpad round buttons, in the Launchpad feature below a route's columns. Each button's action can carry a value
    field and, here only, a color field too, so these need more room than a plain mapping row. */
 .lp-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin-top: 8px; }
 .lp-button { display: flex; align-items: flex-start; gap: 6px; }
@@ -1231,7 +1228,8 @@ body.dragging-active { overflow: hidden; }
 .ble-state { font-size: 0.85rem; color: var(--muted, #94a3b8); }
 .ble-note { margin: 8px 0 0; font-size: 0.85rem; color: var(--muted, #94a3b8); }
 .ble-note-warn { color: #fbbf24; }
-.ble-devices { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ble-row-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.ble-devices { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .ble-device { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 10px; background: rgba(10, 20, 44, 0.5); font-size: 0.85rem; }
 .ble-device-gone { opacity: 0.6; }
 .ble-dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; }
