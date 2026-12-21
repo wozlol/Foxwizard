@@ -1358,8 +1358,7 @@ async function refreshTempo() {
     const status = await device.getStatus();
     diagStatus(status);
     clockReadout = { bpm: status.bpm, status: status.clockStatus };
-    const el = document.getElementById('clockReadout');
-    if (el) el.textContent = clockReadoutText();
+    updateBpmDisplay();
   } catch (err) {
     // the 2 s check reports a unit that stopped answering
   } finally {
@@ -1819,16 +1818,61 @@ function clockSourceOptions(g) {
 // How hard the main loop worked in the last couple of seconds (1.83): the longest pass round it, then
 // anything worth knowing, like input held back because an output queue was filling.
 
-function clockReadoutText() {
+function clockStatusText() {
   if (!device.connected) return '';
-  const { bpm, status } = clockReadout;
+  const { status } = clockReadout;
   const port = PORTS.find((p) => p.bit + 1 === state.global.clockSource);
-  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 4) return `${bpm} BPM · Auto, leading with its own clock`;
-  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 2) return `${bpm} BPM · Auto, following the clock that arrives`;
-  if (status === 1) return `${bpm} BPM · Master`;
-  if (status === 2) return `${bpm} BPM · Following ${port ? port.label : ''}`;
+  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 4) return 'Auto, leading with its own clock';
+  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 2) return 'Auto, following the clock that arrives';
+  if (status === 1) return 'Master';
+  if (status === 2) return `Following ${port ? port.label : ''}`;
   if (status === 3) return `No clock from ${port ? port.label : 'that port'}`;
   return 'Save to Device to start the clock';
+}
+
+// The BPM box's big number: the tempo running on the unit, as a red LED matrix, each digit 4 dots wide and 7 tall, 3 places
+// with unused places dark. One SVG with a fixed shape, so the dots stay square at every size. Dashes while no tempo runs.
+const LED_DIGITS = {
+  0: ['.##.', '#..#', '#..#', '#..#', '#..#', '#..#', '.##.'],
+  1: ['..#.', '.##.', '..#.', '..#.', '..#.', '..#.', '.###'],
+  2: ['.##.', '#..#', '...#', '..#.', '.#..', '#...', '####'],
+  3: ['.##.', '#..#', '...#', '.##.', '...#', '#..#', '.##.'],
+  4: ['...#', '..##', '.#.#', '#..#', '####', '...#', '...#'],
+  5: ['####', '#...', '###.', '...#', '...#', '#..#', '.##.'],
+  6: ['.##.', '#...', '#...', '###.', '#..#', '#..#', '.##.'],
+  7: ['####', '...#', '...#', '..#.', '.#..', '.#..', '.#..'],
+  8: ['.##.', '#..#', '#..#', '.##.', '#..#', '#..#', '.##.'],
+  9: ['.##.', '#..#', '#..#', '.###', '...#', '...#', '.##.'],
+  '-': ['....', '....', '....', '####', '....', '....', '....']
+};
+function ledMatrixSvg(text) {
+  let lit = '';
+  let dark = '';
+  text.padStart(3, ' ').slice(-3).split('').forEach((ch, i) => {
+    const rows = LED_DIGITS[ch];
+    for (let y = 0; y < 7; y++) {
+      for (let x = 0; x < 4; x++) {
+        const dot = `<rect x="${(i * 5 + x) * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="1"/>`;
+        if (rows && rows[y][x] === '#') lit += dot; else dark += dot;
+      }
+    }
+  });
+  return `<svg class="led-matrix" viewBox="0 0 140 70" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><g class="led-off">${dark}</g><g class="led-on">${lit}</g></svg>`;
+}
+function bpmDisplayHtml() {
+  const { bpm, status } = clockReadout;
+  const running = device.connected && bpm > 0 && [1, 2, 4].includes(status);
+  const label = running ? `${bpm} BPM` : 'No tempo running';
+  return `<div class="bpm-led" role="img" aria-label="${label}">${ledMatrixSvg(running ? String(bpm) : '---')}</div><p class="bpm-status">${escapeHtml(clockStatusText())}</p>`;
+}
+let bpmDisplayShown = '';
+function updateBpmDisplay() {
+  const el = document.getElementById('bpmDisplay');
+  if (!el) return;
+  const html = bpmDisplayHtml();
+  if (html === bpmDisplayShown && el.childElementCount) return; // 4 reads a second, drawn only when something changed
+  bpmDisplayShown = html;
+  el.innerHTML = html;
 }
 
 function renderClockRow() {
@@ -1859,10 +1903,12 @@ function renderClockRow() {
   clockRow.innerHTML = `
     <div class="clock-row-header">
       <h2 class="clock-row-heading">GLOBAL CLOCK</h2>
-      <span class="clock-readout" id="clockReadout">${clockReadoutText()}</span>
     </div>
     <div class="settings-grid">
-      <div class="mini-box">${miniBoxMain('BPM', `<input type="number" min="20" max="300" value="${g.bpm}" data-clock-field="bpm" ${master ? '' : 'disabled'}>`)}
+      <div class="mini-box">${miniBoxMain('BPM', `<div class="bpm-face">
+          <div class="bpm-display" id="bpmDisplay">${bpmDisplayHtml()}</div>
+          <input type="number" min="20" max="300" value="${g.bpm}" data-clock-field="bpm" title="The BPM that is saved" ${master ? '' : 'disabled'}>
+        </div>`)}
         ${auto ? '<p class="note-hint">Used while no clock arrives. A clock that arrives sets it.</p>' : (master ? '' : '<p class="note-hint">Set by the clock it follows.</p>')}</div>
       <div class="mini-box">${miniBoxMain('Clock', `<select data-clock-field="clockSource">${clockSourceOptions(g)}</select>`)}
         ${master
@@ -1888,8 +1934,7 @@ function renderClockRow() {
 function updateClockReadout(status) {
   diagStatus(status);
   clockReadout = { bpm: status.bpm, status: status.clockStatus };
-  const el = document.getElementById('clockReadout');
-  if (el) el.textContent = clockReadoutText();
+  updateBpmDisplay();
 }
 
 // ============================================================================================
