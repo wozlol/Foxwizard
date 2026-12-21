@@ -384,8 +384,9 @@ function diagRender() {
   diagBoxes().forEach((b) => diagObserver.observe(b));
 }
 function diagText() {
-  return [`FoxWizard Patchling Diagnostics, ${new Date().toLocaleString()}`, '', ...diagUnitRows().map(([k, val]) => `${k}: ${val}`),
-    '', 'Log', ...(diagLog.length ? diagLog.map(diagLine) : ['Nothing noted yet.'])].join('\n');
+  const copied = new Date().toLocaleString();
+  return [`FoxWizard Patchling Diagnostics, ${copied}`, '', ...diagUnitRows().map(([k, val]) => `${k}: ${val}`),
+    '', 'Log', ...(diagLog.length ? diagLog.map(diagLine) : ['Nothing noted yet.']), '', `Copied ${copied}`].join('\n');
 }
 function versionLine() {
   const v = deviceVersion();
