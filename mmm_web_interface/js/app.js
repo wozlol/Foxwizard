@@ -2344,12 +2344,17 @@ function refreshMasterStaple(animate) {
 
 function wireModeToggle() {
   const el = document.getElementById('modeToggle');
-  const toggle = () => {
-    state.global.mode = state.global.mode === 0 ? 1 : 0;
+  const setMode = (mode) => {
+    if (state.global.mode === mode) return;
+    state.global.mode = mode;
     applyModeVisual(true);
     syncGlobalLive();
   };
+  const toggle = () => setMode(state.global.mode === 0 ? 1 : 0);
   el.addEventListener('click', toggle);
+  // Clicking the Adaptor or Router title picks that mode.
+  document.querySelector('.mode-toggle-side.left')?.addEventListener('click', () => setMode(0));
+  document.querySelector('.mode-toggle-side.right')?.addEventListener('click', () => setMode(1));
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 }
 
