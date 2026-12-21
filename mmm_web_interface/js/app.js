@@ -1770,10 +1770,12 @@ function renderLooperRow() {
       ['Record After Routes', sw('recordAfter', !l.recordInputs)],
       ['Record Unrouted Notes', sw('loopUnrouted', l.loopUnrouted, !l.recordInputs), !l.recordInputs ? 'Not used while Record After Routes is on, the loop records everything the FoxWizard sends.' : ''],
       ['Auto Overdub', sw('autoOverdub', l.autoOverdub)],
-      ['Hold Clears', sw('holdClears', l.holdClears)],
+      // Off, a double press clears: said in red after the title, on its next line when the title's line is full. It stays in the
+      // title track, which the row's tallest title sets, so no box grows.
+      ['Hold Clears', sw('holdClears', l.holdClears), '', l.holdClears ? '' : ' <span class="looper-cell-sub">2X Clears</span>'],
       ['Record CC, Bend & Pressure', sw('recordCcs', l.recordCcs !== false)],
       ['Restart on Clock Start', sw('restartOnStart', !!l.restartOnStart)]
-    ].map(([title, control, offReason]) => `<div class="looper-cell${offReason ? ' looper-cell-off' : ''}" ${offReason ? `title="${offReason}"` : ''}><p class="looper-cell-title">${title}</p><div class="looper-cell-control">${control}</div></div>`).join('')}</div>` : ''}`;
+    ].map(([title, control, offReason, sub = '']) => `<div class="looper-cell${offReason ? ' looper-cell-off' : ''}" ${offReason ? `title="${offReason}"` : ''}><p class="looper-cell-title">${title}${sub}</p><div class="looper-cell-control">${control}</div></div>`).join('')}</div>` : ''}`;
 }
 
 looperRow.addEventListener('change', (e) => {

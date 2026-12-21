@@ -1117,6 +1117,7 @@ body.dragging-active { overflow: hidden; }
 }
 .looper-cell-title { margin: 0; align-self: start; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
 .looper-cell-control { align-self: center; display: flex; align-items: center; }
+.looper-cell-sub { display: inline-block; white-space: nowrap; color: var(--red); }
 .looper-cell-control select { width: 100%; }
 .looper-switch { display: inline-flex; }
 @media (max-width: 900px) {
