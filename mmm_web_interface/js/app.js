@@ -1209,6 +1209,34 @@ async function refreshSidecarStatus() {
 }
 setInterval(refreshSidecarStatus, SIDECAR_POLL_MS);
 
+// The clock line follows the unit's tempo 4 times a second, so a tap or the Bpm keys show as they happen. Every status read
+// starts the unit's load counts over, so the reads in between are gathered here and shown with the 2 s check, as before.
+const TEMPO_POLL_MS = 250;
+let perfGathered = null;
+let tempoReading = false;
+function gatherPerf(p) {
+  if (!p) return;
+  if (!perfGathered) { perfGathered = { ...p }; return; }
+  for (const k of ['loopUs', 'linkPct', 'trsPct', 'usbPct']) perfGathered[k] = Math.max(perfGathered[k], p[k]);
+  for (const k of ['linkLimit', 'heldBack', 'repeatOn', 'strayOff', 'loopOrphanOff', 'loopRepeatOn']) perfGathered[k] += p[k];
+}
+async function refreshTempo() {
+  if (tempoReading || document.hidden || !device.connected || updateInProgress || autosaving || !overlay.hidden) return;
+  tempoReading = true;
+  try {
+    const status = await device.getStatus();
+    gatherPerf(status.perf);
+    clockReadout = { ...clockReadout, bpm: status.bpm, status: status.clockStatus };
+    const el = document.getElementById('clockReadout');
+    if (el) el.textContent = clockReadoutText();
+  } catch (err) {
+    // the 2 s check reports a unit that stopped answering
+  } finally {
+    tempoReading = false;
+  }
+}
+setInterval(refreshTempo, TEMPO_POLL_MS);
+
 function renderConnectionPill() {
   connectionPill.className = 'connection-pill';
   factoryResetBtn.hidden = connectionState !== 'connected';
@@ -1730,7 +1758,9 @@ function renderClockRow() {
 // and every save keep the tempo last set here. Nothing done on the unit marks Patchling unsaved or starts an autosave, so a power
 // cycle always brings back what Patchling saved.
 function updateClockReadout(status) {
-  clockReadout = { bpm: status.bpm, status: status.clockStatus, perf: status.perf };
+  gatherPerf(status.perf);
+  clockReadout = { bpm: status.bpm, status: status.clockStatus, perf: perfGathered };
+  perfGathered = null;
   const el = document.getElementById('clockReadout');
   if (el) el.textContent = clockReadoutText();
 }
