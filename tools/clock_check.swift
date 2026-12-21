@@ -161,13 +161,16 @@ final class Link {
 }
 
 extension Link {
-  // IDENTITY_REQUEST: protocol, firmware major and minor.
-  func identity(timeout: Double = 0.8) -> (protocolVersion: Int, major: Int, minor: Int)? {
+  // IDENTITY_REQUEST: protocol, firmware major and minor, and the long name (the Noface's ends with its own build).
+  func identity(timeout: Double = 0.8) -> (protocolVersion: Int, major: Int, minor: Int, name: String)? {
     _ = drain()
     send([0xF0, 0x7D, 0x4D, 0x01, 0xF7])
     let until = Date().addingTimeInterval(timeout)
     while Date() < until {
-      for r in drain() where r.bytes.count > 8 && r.bytes[0] == 0xF0 && r.bytes[3] == 0x02 { return (Int(r.bytes[4]), Int(r.bytes[5]), Int(r.bytes[6])) }
+      for r in drain() where r.bytes.count > 8 && r.bytes[0] == 0xF0 && r.bytes[3] == 0x02 {
+        let name = String(decoding: r.bytes.dropFirst(9).dropLast().map { $0 & 0x7F }, as: UTF8.self)
+        return (Int(r.bytes[4]), Int(r.bytes[5]), Int(r.bytes[6]), name)
+      }
       Thread.sleep(forTimeInterval: 0.01)
     }
     return nil
@@ -1423,7 +1426,7 @@ case "version":
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else {
     print("No MIDI port with \"\(portName)\" in its name. Try: clock_check list"); exit(2)
   }
-  if let id = link.identity() { print("FoxWizard main brain: firmware \(id.major).\(id.minor), protocol \(id.protocolVersion)") } else { print("No answer") ; exit(1) }
+  if let id = link.identity() { print("FoxWizard main brain: firmware \(id.major).\(id.minor), protocol \(id.protocolVersion), \(id.name)") } else { print("No answer") ; exit(1) }
   if let st = link.status() { print("Sidecar: \(st.host ? "present, firmware \(st.fw)" : "not present")") }
   if let m = link.memory() { print("Memory: the free heap has been as low as \(m.heapLowest / 1024) KB since power on (of about 44 KB at start), the main stack has gone \(stackText(m.stackDeepest))"); if m.crash != 0 { print("The last watchdog restart was in stage \(m.crash)") } }
 case "livetest":

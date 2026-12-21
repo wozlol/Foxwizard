@@ -316,8 +316,42 @@ function diagUnitRows() {
 }
 function diagRenderUnit() {
   const el = document.getElementById('diagUnit');
-  if (el) el.innerHTML = diagUnitRows().map(([k, val]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(val)}</dd>`).join('');
+  if (!el) return;
+  const rows = diagUnitRows();
+  el.innerHTML = rows.map(([k, val]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(val)}</dd>`).join('');
+  if (rows.length !== diagUnitCount) { diagUnitCount = rows.length; diagFit(); } // a unit connected or left
 }
+// Both boxes have the usual drag corner. On a computer they start exactly as tall as the Unit list, and dragging either one
+// sizes both. On a phone they stack, start small, and each drags on its own. A dragged size stays until the page reloads.
+const DIAG_WIDE = window.matchMedia('(min-width: 721px)');
+const diagBoxSet = new WeakMap(); // the height Patchling gave each box, so its own sizing is not taken for a drag
+let diagDragged = null; // [unit, log] heights in px once dragged
+let diagUnitCount = 0;
+function diagBoxes() { return [...document.querySelectorAll('#diagRow .diag-scroll')]; }
+function diagSetHeight(el, px) {
+  const h = px === null ? '' : `${Math.round(px)}px`;
+  diagBoxSet.set(el, h);
+  el.style.height = h;
+}
+function diagFit() {
+  const boxes = diagBoxes();
+  if (boxes.length < 2) return;
+  if (diagDragged) { boxes.forEach((b, i) => diagSetHeight(b, diagDragged[i])); return; }
+  if (!DIAG_WIDE.matches) { boxes.forEach((b) => diagSetHeight(b, null)); return; } // the phone size from the style sheet
+  const unit = document.getElementById('diagUnit');
+  boxes.forEach((b) => diagSetHeight(b, unit.offsetHeight));
+}
+const diagObserver = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (target.style.height === (diagBoxSet.get(target) ?? '')) continue; // Patchling's own sizing
+    const boxes = diagBoxes();
+    const px = parseFloat(target.style.height);
+    diagBoxSet.set(target, target.style.height);
+    if (DIAG_WIDE.matches) boxes.forEach((b) => { if (b !== target) diagSetHeight(b, px); });
+    diagDragged = boxes.map((b) => parseFloat(b.style.height) || b.offsetHeight);
+  }
+});
+DIAG_WIDE.addEventListener('change', () => { diagDragged = null; diagFit(); });
 function diagLine(e) { return `${diagTime(e.at)} ${e.level} ${e.message}${e.count > 1 ? ` (${e.count} times)` : ''}`; }
 function diagRenderLog() {
   const el = document.getElementById('diagLog');
@@ -344,8 +378,10 @@ function diagRender() {
       <div class="diag-area"><h3>Unit</h3><div class="diag-scroll"><dl class="diag-unit" id="diagUnit"></dl></div></div>
       <div class="diag-area"><h3>Log</h3><div class="diag-scroll"><ul class="diag-log" id="diagLog"></ul></div></div>
     </div>`;
+  diagUnitCount = 0;
   diagRenderUnit();
   diagRenderLog();
+  diagBoxes().forEach((b) => diagObserver.observe(b));
 }
 function diagText() {
   return [`FoxWizard Patchling Diagnostics, ${new Date().toLocaleString()}`, '', ...diagUnitRows().map(([k, val]) => `${k}: ${val}`),

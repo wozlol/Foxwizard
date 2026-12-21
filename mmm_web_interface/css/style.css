@@ -1187,7 +1187,7 @@ body.dragging-active { overflow: hidden; }
 .diag-areas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; }
 .diag-area { background: var(--box); border: 1px solid var(--box-border); border-radius: var(--radius-sm); padding: 10px 12px; min-width: 0; }
 .diag-area h3 { margin: 0 0 8px; font-size: 0.72rem; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
-.diag-scroll { max-height: 230px; overflow-y: auto; font-size: 0.78rem; user-select: text; }
+.diag-scroll { height: 230px; min-height: 48px; overflow-y: auto; resize: vertical; font-size: 0.78rem; user-select: text; }
 .diag-unit { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; }
 .diag-unit dt { color: var(--text-dim); white-space: nowrap; }
 .diag-unit dd { margin: 0; overflow-wrap: anywhere; }
@@ -1199,7 +1199,7 @@ body.dragging-active { overflow: hidden; }
 .diag-log .diag-empty { color: var(--text-faint); font-family: inherit; }
 @media (max-width: 720px) {
   .diag-areas { grid-template-columns: 1fr; }
-  .diag-scroll { max-height: 160px; }
+  .diag-scroll { height: 160px; }
 }
 .ble-row { border-color: rgba(59, 130, 246, 0.45); background: linear-gradient(180deg, rgba(20, 38, 74, 0.9), rgba(26, 37, 64, 0.85)); }
 .ble-row-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
