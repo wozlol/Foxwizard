@@ -3349,7 +3349,7 @@ void loopHeldForget(uint8_t channel, uint8_t note) {
   }
 }
 
-// Moving controls kept with a take: CCs, pitch bend, channel pressure and poly aftertouch (Record CCs, Bend and Pressure, on by
+// Moving controls kept with a take: CCs, pitch bend, channel pressure and poly aftertouch (Record CCs, Bend & Pressure, on by
 // default, 2.28), and the pressure an arp set to Aftertouch velocity plays its hits from (1.87). Thinned the way ARPnMIDI thins the
 // CC values it records (LoopCcPruneState): a value is stored when the direction turns, on a fast move, or at a smoothed point every
 // 25 ms, and the exact last one once it settles. A sweep keeps its shape, and the in-between steps you wouldn't hear are not stored.

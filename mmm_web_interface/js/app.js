@@ -1771,7 +1771,7 @@ function renderLooperRow() {
       ['Record Unrouted Notes', sw('loopUnrouted', l.loopUnrouted, !l.recordInputs), !l.recordInputs ? 'Not used while Record After Routes is on, the loop records everything the FoxWizard sends.' : ''],
       ['Auto Overdub', sw('autoOverdub', l.autoOverdub)],
       ['Hold Clears', sw('holdClears', l.holdClears)],
-      ['Record CCs, Bend and Pressure', sw('recordCcs', l.recordCcs !== false)],
+      ['Record CCs, Bend & Pressure', sw('recordCcs', l.recordCcs !== false)],
       ['Restart on Clock Start', sw('restartOnStart', !!l.restartOnStart)]
     ].map(([title, control, offReason]) => `<div class="looper-cell${offReason ? ' looper-cell-off' : ''}" ${offReason ? `title="${offReason}"` : ''}><p class="looper-cell-title">${title}</p><div class="looper-cell-control">${control}</div></div>`).join('')}</div>` : ''}`;
 }
