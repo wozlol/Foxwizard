@@ -808,7 +808,12 @@ export class DeviceLink extends EventTarget {
       // 1.103: the preset in use and how many there are, undefined from older firmware
       presetActive: reply[26], presetSlots: reply[27],
       // 1.108: the lowest the free heap has been, in bytes, and the deepest the main stack has gone, in bytes
-      heapLowest: reply[28] === undefined ? undefined : reply[28] * 512, stackDeepest: reply[29] === undefined ? undefined : reply[29] * 16
+      heapLowest: reply[28] === undefined ? undefined : reply[28] * 512, stackDeepest: reply[29] === undefined ? undefined : reply[29] * 16,
+      // 1.110: the main loop's stage at the last watchdog restart, 0 for none. 1.112: the last hard fault's address, and whether
+      // the last restart was that fault
+      hangStage: reply[31] === undefined ? undefined : reply[30] | (reply[31] << 7),
+      faultAddress: reply[36] === undefined ? undefined : ((reply[32] | (reply[33] << 7) | (reply[34] << 14) | (reply[35] << 21)) + (reply[36] & 0x0F) * 0x10000000),
+      faultWasLast: reply[36] === undefined ? undefined : (reply[36] & 0x40) !== 0
     };
   }
 

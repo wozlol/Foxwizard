@@ -1178,6 +1178,29 @@ body.dragging-active { overflow: hidden; }
 
 /* Bluetooth card (2.2) */
 .ble-row[hidden] { display: none; }
+/* Diagnostics: closed until its button opens it. Purple, the one card color no other row uses. Two areas side by side that stack on
+   a phone, each scrolling inside a set height so the card stays small. */
+.diag-row { border-color: rgba(124, 58, 237, 0.45); background: linear-gradient(180deg, rgba(44, 28, 78, 0.9), rgba(26, 37, 64, 0.85)); }
+.diag-row-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 14px; }
+.diag-row-heading { font-family: 'Russo One', sans-serif; font-size: 1.25rem; color: #c4b5fd; margin: 0; white-space: nowrap; }
+.diag-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.diag-areas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; }
+.diag-area { background: var(--box); border: 1px solid var(--box-border); border-radius: var(--radius-sm); padding: 10px 12px; min-width: 0; }
+.diag-area h3 { margin: 0 0 8px; font-size: 0.72rem; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.diag-scroll { max-height: 230px; overflow-y: auto; font-size: 0.78rem; user-select: text; }
+.diag-unit { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; }
+.diag-unit dt { color: var(--text-dim); white-space: nowrap; }
+.diag-unit dd { margin: 0; overflow-wrap: anywhere; }
+.diag-log { margin: 0; padding: 0; list-style: none; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.74rem; }
+.diag-log li { padding: 3px 0; border-bottom: 1px solid var(--box-border); overflow-wrap: anywhere; }
+.diag-log li:last-child { border-bottom: none; }
+.diag-log .diag-error { color: #fca5a5; }
+.diag-log .diag-warning { color: #fcd34d; }
+.diag-log .diag-empty { color: var(--text-faint); font-family: inherit; }
+@media (max-width: 720px) {
+  .diag-areas { grid-template-columns: 1fr; }
+  .diag-scroll { max-height: 160px; }
+}
 .ble-row { border-color: rgba(59, 130, 246, 0.45); background: linear-gradient(180deg, rgba(20, 38, 74, 0.9), rgba(26, 37, 64, 0.85)); }
 .ble-row-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 .ble-row-heading { font-family: 'Russo One', sans-serif; font-size: 1.25rem; color: #93c5fd; margin: 0; white-space: nowrap; }

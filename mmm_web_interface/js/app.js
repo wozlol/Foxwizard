@@ -251,6 +251,106 @@ if (!toastStack) {
 }
 // What a pasted report should say about the software that made it.
 const APP_VERSION = document.querySelector('.app-footer')?.textContent.match(/v\d+\.\d+/)?.[0] || '';
+
+// Diagnostics: Patchling's notes for support, in the purple card the Diagnostics button opens. Every toast is noted, and the
+// status checks Patchling already makes add what the unit reports, so nothing extra is asked of the unit. The card draws only
+// while it is open. Levels follow the usual log levels, Error, Warning and Notice. A repeat folds into one line with a count.
+const DIAG_LINES_MAX = 200;
+const diagLog = [];
+let diagTotals = diagFreshTotals();
+let diagLastStatus = null;
+let diagOpen = false;
+function diagFreshTotals() {
+  return { since: new Date(), loopUs: 0, linkPct: 0, trsPct: 0, usbPct: 0, linkLimit: 0, heldBack: 0, repeatOn: 0, strayOff: 0, loopOrphanOff: 0, loopRepeatOn: 0 };
+}
+function diagNote(level, message) {
+  const i = diagLog.findIndex((e) => e.level === level && e.message === message);
+  const entry = i >= 0 ? diagLog.splice(i, 1)[0] : { level, message, count: 0 };
+  entry.count++;
+  entry.at = new Date();
+  diagLog.push(entry);
+  if (diagLog.length > DIAG_LINES_MAX) diagLog.shift();
+  if (diagOpen) diagRenderLog();
+}
+// Every status read: the load figures add up here, and only a sign of a real backup becomes a line.
+function diagStatus(status) {
+  diagLastStatus = status;
+  const p = status.perf;
+  if (p) {
+    for (const k of ['loopUs', 'linkPct', 'trsPct', 'usbPct']) diagTotals[k] = Math.max(diagTotals[k], p[k]);
+    for (const k of ['linkLimit', 'heldBack', 'repeatOn', 'strayOff', 'loopOrphanOff', 'loopRepeatOn']) diagTotals[k] += p[k];
+    if (p.heldBack) diagNote('Warning', 'Input was held back while an output queue was filling');
+    const full = [['Link', p.linkPct], ['TRS', p.trsPct], ['USB', p.usbPct]].filter(([, v]) => v >= 25).map(([n]) => n);
+    if (full.length) diagNote('Warning', `${full.join(', ')} output queue reached 25% or more`);
+  }
+  if (diagOpen) diagRenderUnit();
+}
+function diagTime(d) { return d.toLocaleTimeString([], { hour12: false }); }
+function diagUnitRows() {
+  const v = deviceVersion();
+  const st = diagLastStatus;
+  const t = diagTotals;
+  const browser = (navigator.userAgent.match(/(Edg|OPR|Chrome)\/(\d+)/) || []).slice(1).join(' ').replace('Edg', 'Edge').replace('OPR', 'Opera') || 'unknown';
+  const rows = [
+    ['Patchling', APP_VERSION.replace('v', '')],
+    ['Main Firmware', v ? versionText(v) : 'not connected'],
+    ['USB Host Side', sidecarPresent ? String(MODULES.host.version()) : 'none'],
+    ['Bluetooth Side', blePresent ? String(MODULES.bluetooth.version()) : 'none'],
+    ['Browser', `${browser}, ${navigator.platform}`],
+    ['Connection', connectionState],
+    ['Counting Since', diagTime(t.since)],
+    ['Longest Loop Pass', `${(t.loopUs / 1000).toFixed(1)} ms`],
+    ['Fullest Queues', `Link ${t.linkPct}%, TRS ${t.trsPct}%, USB ${t.usbPct}%`],
+    ['Input Limit Hit', String(t.linkLimit)],
+    ['Input Held Back', String(t.heldBack)],
+    ['Repeated Note On', String(t.repeatOn)],
+    ['Stray Note Off', String(t.strayOff)],
+    ['Loop Overlapping On', String(t.loopRepeatOn)],
+    ['Loop Orphan Off', String(t.loopOrphanOff)]
+  ];
+  if (st?.heapLowest !== undefined) rows.push(['Memory', `lowest free ${Math.round(st.heapLowest / 1024)} KB, deepest stack ${st.stackDeepest} bytes`]);
+  if (st?.hangStage !== undefined) rows.push(['Last Hang Restart', st.hangStage ? `stage ${st.hangStage}` : 'none']);
+  if (st?.faultAddress !== undefined) rows.push(['Last Fault', st.faultAddress ? `0x${st.faultAddress.toString(16).toUpperCase()}${st.faultWasLast ? ', the last restart' : ''}` : 'none']);
+  if (sidecarPresent && st) rows.push(['USB Host Side Restarts', String(st.restartCount)]);
+  return rows;
+}
+function diagRenderUnit() {
+  const el = document.getElementById('diagUnit');
+  if (el) el.innerHTML = diagUnitRows().map(([k, val]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(val)}</dd>`).join('');
+}
+function diagLine(e) { return `${diagTime(e.at)} ${e.level} ${e.message}${e.count > 1 ? ` (${e.count} times)` : ''}`; }
+function diagRenderLog() {
+  const el = document.getElementById('diagLog');
+  if (!el) return;
+  el.innerHTML = diagLog.length
+    ? diagLog.map((e) => `<li class="diag-${e.level.toLowerCase()}">${escapeHtml(diagLine(e))}</li>`).join('')
+    : '<li class="diag-empty">Nothing noted yet.</li>';
+  el.parentElement.scrollTop = el.parentElement.scrollHeight;
+}
+function diagRender() {
+  const row = document.getElementById('diagRow');
+  row.hidden = !diagOpen;
+  if (!diagOpen) { row.innerHTML = ''; return; }
+  row.innerHTML = `
+    <div class="diag-row-header">
+      <h2 class="diag-row-heading">DIAGNOSTICS</h2>
+      <div class="diag-row-actions">
+        <button type="button" class="btn btn-ghost btn-tiny" data-diag="copy">Copy All</button>
+        <button type="button" class="btn btn-ghost btn-tiny" data-diag="clear">Clear</button>
+        <button type="button" class="btn btn-ghost btn-tiny" data-diag="close">Close</button>
+      </div>
+    </div>
+    <div class="diag-areas">
+      <div class="diag-area"><h3>Unit</h3><div class="diag-scroll"><dl class="diag-unit" id="diagUnit"></dl></div></div>
+      <div class="diag-area"><h3>Log</h3><div class="diag-scroll"><ul class="diag-log" id="diagLog"></ul></div></div>
+    </div>`;
+  diagRenderUnit();
+  diagRenderLog();
+}
+function diagText() {
+  return [`FoxWizard Patchling Diagnostics, ${new Date().toLocaleString()}`, '', ...diagUnitRows().map(([k, val]) => `${k}: ${val}`),
+    '', 'Log', ...(diagLog.length ? diagLog.map(diagLine) : ['Nothing noted yet.'])].join('\n');
+}
 function versionLine() {
   const v = deviceVersion();
   return `Patchling ${APP_VERSION}, firmware ${v ? versionText(v) : 'unknown'}`;
@@ -282,6 +382,7 @@ const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator
 const APPLE_MOBILE_HELP = 'https://woz.lol/patchling-iphone-ipad-android/';
 
 function toast(message, kind, sticky, copyWith) {
+  try { diagNote(kind === 'error' ? 'Error' : kind === 'warn' ? 'Warning' : 'Notice', message); } catch (err) { /* a note never stops a toast */ }
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ` toast-${kind}` : '') + (sticky ? ' toast-sticky' : '');
   if (!sticky) {
@@ -1209,24 +1310,17 @@ async function refreshSidecarStatus() {
 }
 setInterval(refreshSidecarStatus, SIDECAR_POLL_MS);
 
-// The clock line follows the unit's tempo 4 times a second, so a tap or the Bpm keys show as they happen. Every status read
-// starts the unit's load counts over, so the reads in between are gathered here and shown with the 2 s check, as before.
+// The clock line follows the unit's tempo 4 times a second, so a tap or the Bpm keys show as they happen. Every status read starts
+// the unit's load counts over, so each read adds them to Diagnostics.
 const TEMPO_POLL_MS = 250;
-let perfGathered = null;
 let tempoReading = false;
-function gatherPerf(p) {
-  if (!p) return;
-  if (!perfGathered) { perfGathered = { ...p }; return; }
-  for (const k of ['loopUs', 'linkPct', 'trsPct', 'usbPct']) perfGathered[k] = Math.max(perfGathered[k], p[k]);
-  for (const k of ['linkLimit', 'heldBack', 'repeatOn', 'strayOff', 'loopOrphanOff', 'loopRepeatOn']) perfGathered[k] += p[k];
-}
 async function refreshTempo() {
   if (tempoReading || document.hidden || !device.connected || updateInProgress || autosaving || !overlay.hidden) return;
   tempoReading = true;
   try {
     const status = await device.getStatus();
-    gatherPerf(status.perf);
-    clockReadout = { ...clockReadout, bpm: status.bpm, status: status.clockStatus };
+    diagStatus(status);
+    clockReadout = { bpm: status.bpm, status: status.clockStatus };
     const el = document.getElementById('clockReadout');
     if (el) el.textContent = clockReadoutText();
   } catch (err) {
@@ -1236,6 +1330,18 @@ async function refreshTempo() {
   }
 }
 setInterval(refreshTempo, TEMPO_POLL_MS);
+
+document.getElementById('diagBtn').addEventListener('click', () => {
+  diagOpen = !diagOpen;
+  diagRender();
+  if (diagOpen) document.getElementById('diagRow').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+document.getElementById('diagRow').addEventListener('click', async (e) => {
+  const action = e.target.closest('[data-diag]')?.dataset.diag;
+  if (action === 'copy') { if (await copyText(diagText())) toast('Diagnostics copied', 'success'); }
+  else if (action === 'clear') { diagLog.length = 0; diagTotals = diagFreshTotals(); diagRenderUnit(); diagRenderLog(); }
+  else if (action === 'close') { diagOpen = false; diagRender(); }
+});
 
 function renderConnectionPill() {
   connectionPill.className = 'connection-pill';
@@ -1648,7 +1754,7 @@ looperRow.addEventListener('change', (e) => {
 // later the looper and timed route features.
 // ============================================================================================
 const clockRow = document.getElementById('clockRow');
-let clockReadout = { bpm: null, status: 0, perf: null };
+let clockReadout = { bpm: null, status: 0 };
 
 function clockRowActive() {
   const featureOn = (bit) => state.routes.some((r) => r.features & bit);
@@ -1675,31 +1781,16 @@ function clockSourceOptions(g) {
 
 // How hard the main loop worked in the last couple of seconds (1.83): the longest pass round it, then
 // anything worth knowing, like input held back because an output queue was filling.
-function perfText() {
-  const p = clockReadout.perf;
-  if (!p) return '';
-  const parts = [`Loop ${(p.loopUs / 1000).toFixed(1)} ms`];
-  if (p.linkLimit) parts.push(`input limit hit ${p.linkLimit}`);
-  if (p.heldBack) parts.push(`input held back ${p.heldBack}`);
-  if (p.trsPct >= 25) parts.push(`TRS queue ${p.trsPct}%`);
-  if (p.usbPct >= 25) parts.push(`USB queue ${p.usbPct}%`);
-  if (p.linkPct >= 25) parts.push(`link ${p.linkPct}%`);
-  if (p.repeatOn) parts.push(`repeated Note On ${p.repeatOn}`);
-  if (p.strayOff) parts.push(`stray Note Off ${p.strayOff}`);
-  if (p.loopRepeatOn) parts.push(`loop overlapping On ${p.loopRepeatOn}`);
-  if (p.loopOrphanOff) parts.push(`loop orphan Off ${p.loopOrphanOff}`);
-  return ` · ${parts.join(', ')}`;
-}
 
 function clockReadoutText() {
   if (!device.connected) return '';
   const { bpm, status } = clockReadout;
   const port = PORTS.find((p) => p.bit + 1 === state.global.clockSource);
-  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 4) return `${bpm} BPM · Auto, leading with its own clock${perfText()}`;
-  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 2) return `${bpm} BPM · Auto, following the clock that arrives${perfText()}`;
-  if (status === 1) return `${bpm} BPM · Master${perfText()}`;
-  if (status === 2) return `${bpm} BPM · Following ${port ? port.label : ''}${perfText()}`;
-  if (status === 3) return `No clock from ${port ? port.label : 'that port'}${perfText()}`;
+  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 4) return `${bpm} BPM · Auto, leading with its own clock`;
+  if (state.global.clockSource === CLOCK_SOURCE_AUTO && status === 2) return `${bpm} BPM · Auto, following the clock that arrives`;
+  if (status === 1) return `${bpm} BPM · Master`;
+  if (status === 2) return `${bpm} BPM · Following ${port ? port.label : ''}`;
+  if (status === 3) return `No clock from ${port ? port.label : 'that port'}`;
   return 'Save to Device to start the clock';
 }
 
@@ -1758,9 +1849,8 @@ function renderClockRow() {
 // and every save keep the tempo last set here. Nothing done on the unit marks Patchling unsaved or starts an autosave, so a power
 // cycle always brings back what Patchling saved.
 function updateClockReadout(status) {
-  gatherPerf(status.perf);
-  clockReadout = { bpm: status.bpm, status: status.clockStatus, perf: perfGathered };
-  perfGathered = null;
+  diagStatus(status);
+  clockReadout = { bpm: status.bpm, status: status.clockStatus };
   const el = document.getElementById('clockReadout');
   if (el) el.textContent = clockReadoutText();
 }
