@@ -925,6 +925,16 @@ button.connection-pill.connecting { cursor: default; transform: none; }
 /* The line under the mode switch: the same space below it as above it */
 .mode-toggle-wrap > .note-hint { margin-bottom: 4px; }
 @media (max-width: 640px) { .mode-toggle-wrap > .note-hint { margin-bottom: 9px; } }
+/* Wide enough: Adaptor and Router sit centered in the space left and right of the switch, not above it, so the box is shorter. */
+@media (min-width: 721px) {
+  .mode-toggle-wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
+  .mode-toggle-labels { display: contents; }
+  .mode-toggle-labels .mode-toggle-side.left, .mode-toggle-labels .mode-toggle-side.right { grid-row: 1; justify-self: center; text-align: center; align-items: center; }
+  .mode-toggle-labels .mode-toggle-side.left { grid-column: 1; }
+  .mode-toggle-labels .mode-toggle-side.right { grid-column: 3; }
+  .mode-toggle { grid-row: 1; grid-column: 2; width: var(--w); }
+  .mode-toggle-wrap > .note-hint { grid-column: 1 / -1; justify-self: center; }
+}
 
 .route-footer { display: flex; justify-content: flex-end; margin-top: 6px; }
 
