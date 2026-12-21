@@ -2999,11 +2999,14 @@ function refreshArpCards() {
 // Scale: snaps notes to the key set in the yellow Scale row, with this route's Layout for how notes map in.
 function scaleSectionHtml(route, index) {
   const on = !!(route.features & FEATURE.SCALE);
-  return `<div class="${featureRowClass(on)}">
-      ${switchHtml(index, 'scaleOn', on, 'Scale', 'switch-yellow')}
-      ${on ? `<div class="scale-layout"><label>Layout</label>
-        <select data-scale-field="layout" data-route-index="${index}">${LAYOUTS.map((l, i) => `<option value="${i}" ${(route.scaleLayout || 0) === i ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      </div>` : ''}
+  if (!on) return `<div class="${featureRowClass(false)}">${switchHtml(index, 'scaleOn', false, 'Scale', 'switch-yellow')}</div>`;
+  return `<div class="${featureRowClass(true)}">
+      <div class="feature-head">
+        ${switchHtml(index, 'scaleOn', true, 'Scale', 'switch-yellow')}
+        <div class="scale-layout"><label>Layout</label>
+          <select data-scale-field="layout" data-route-index="${index}">${LAYOUTS.map((l, i) => `<option value="${i}" ${(route.scaleLayout || 0) === i ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        </div>
+      </div>
     </div>`;
 }
 

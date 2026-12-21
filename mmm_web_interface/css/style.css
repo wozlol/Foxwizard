@@ -1088,7 +1088,7 @@ body.dragging-active { overflow: hidden; }
   .scale-piano, .scale-guitar { height: auto; width: 100%; }
 }
 .scale-row-idle .scale-row-heading { color: rgba(253, 224, 71, 0.55); }
-.scale-layout { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.scale-layout { display: flex; align-items: center; gap: 8px; }
 .scale-layout label { font-size: 0.78rem; color: var(--text-dim); }
 
 /* Looper row: green, same card style as Scale and the global clock. Always shown. */
@@ -1097,7 +1097,7 @@ body.dragging-active { overflow: hidden; }
 .looper-row-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 .looper-row-heading { font-family: 'Russo One', sans-serif; font-size: 1.25rem; color: #86efac; margin: 0; white-space: nowrap; }
 .switch-green input:checked + .switch-track { background: var(--green); }
-/* Looper settings: 7 across on desktop, 4 on tablets, 2 on phones. Each cell spans two rows of
+/* Looper settings: 9 across on desktop, 3 on tablets and phones. Each cell spans two rows of
    the parent grid and shares them through subgrid, so every title in a visual row sits in one
    title track and every control in one control track. A title that wraps to two lines makes that
    whole row's title track taller, so the tops of all titles and all controls stay level. Controls
@@ -1120,10 +1120,13 @@ body.dragging-active { overflow: hidden; }
 .looper-cell-control select { width: 100%; }
 .looper-switch { display: inline-flex; }
 @media (max-width: 900px) {
-  .looper-settings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .looper-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* Phones keep 3 across with tighter boxes. */
 @media (max-width: 500px) {
-  .looper-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .looper-settings { gap: 6px; }
+  .looper-cell { padding: 10px 6px; }
+  .looper-cell-control select { padding: 7px 15px 7px 5px; background-position: right 2px center; background-size: 11px; font-size: 0.8rem; }
 }
 /* A feature's own switch on the left and its first sub-switch in the right column, same columns
    as the route's switch grid, instead of the sub-switch taking a line of its own. */
