@@ -162,7 +162,7 @@ Shown while something uses the clock (Arp, Echo, Stutter, Looper, ramps, Tap Tem
 
 | Setting | Options |
 |---|---|
-| BPM | 20-300, while the FoxWizard is master. A tempo changed on the unit with Tap Tempo shows in the clock line and lasts until power off. Only a BPM set in Patchling is saved, so a power cycle brings back your saved tempo. |
+| BPM | 20-300, while the FoxWizard is master. The big red number is the tempo running now, with the clock's state under it. Set the saved BPM in the field beside it or with its down and up buttons, or tap or click anywhere else in the BPM box to tap a tempo into the field. A tempo changed on the unit with Tap Tempo shows in the red number and lasts until power off. Only a BPM set in Patchling is saved, so a power cycle brings back your saved tempo. |
 | Clock | FoxWizard is master, Auto (the default), or Follow a port. Following a port ignores clock from every other port. |
 | Send Clock to every port | master, and Auto while it uses its own clock |
 | Time Signature | 1-16 beats over 2, 4, 8 or 16 |
