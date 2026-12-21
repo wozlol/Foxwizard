@@ -870,6 +870,12 @@ func runLoopStuck(_ link: Link, keepLoop: Bool = false) -> Bool {
     _ = ask(link, 0x19, [10] + pack7(block), reply: 0x7E)
     Thread.sleep(forTimeInterval: 1.0) // the keyboard applies new settings a moment after it answers
     _ = link.drain()
+    if args.contains("--trace") {
+      let st = ask(link, 0x13, reply: 0x14) ?? []
+      let a4 = ask(link, 0x17, [4], reply: 0x18).map { unpack7(Array($0.dropFirst())) } ?? []
+      let b10 = ask(link, 0x17, [10], reply: 0x18).map { unpack7(Array($0.dropFirst())) } ?? []
+      print("  before the take: running bpm \(st.count >= 9 ? Int(st[6]) | (Int(st[7]) << 7) : -1), clock status \(st.count >= 9 ? Int(st[8]) : -1), arp \(a4.prefix(4).map(String.init).joined(separator: " ")), looper \(b10.prefix(9).map(String.init).joined(separator: " "))")
+    }
     if !args.contains("--no-arm") { tap() } // arm. --no-arm leaves it out, as if the press was missed
     Thread.sleep(forTimeInterval: 1.2)
     var heard: [Received] = []
@@ -901,9 +907,15 @@ func runLoopStuck(_ link: Link, keepLoop: Bool = false) -> Bool {
     sounding.formUnion(soundingAtClear) // left down after the stop, or after the clear
     let ok = onsBefore > 0 && onsAfter.isEmpty && sounding.isEmpty
     if !ok { allGood = false }
+    if args.contains("--trace") { // another host's checks arrive as status answers, and its writes as ACKs
+      let sx = heard.filter { $0.bytes.count >= 4 && $0.bytes[0] == 0xF0 }
+      print("  during the pass: \(sx.filter { $0.bytes[3] == 0x14 }.count) status answers to another host, \(sx.filter { $0.bytes[3] == 0x7E }.count) write ACKs")
+    }
     if !ok && args.contains("--trace") { // every ch1 note from 1 s before the stop, in seconds from the stop
       print("  " + notes.filter { $0.time > stopAt - 1.0 }.map { String(format: "%@%d %+.2f", $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 ? "on" : "off", $0.bytes[1], $0.time - stopAt) }.joined(separator: ", "))
       print(String(format: "  the clear was at %+.2f", clearAt - stopAt))
+      print("  SysEx from the unit during the pass: " + heard.filter { $0.bytes.count >= 4 && $0.bytes[0] == 0xF0 }.map { String(format: "0x%02X %+.2f", $0.bytes[3], $0.time - stopAt) }.joined(separator: ", "))
+      print("  take: " + notes.filter { $0.time < stopAt - 5.0 && $0.bytes[0] & 0xF0 == 0x90 && $0.bytes[2] > 0 }.prefix(8).map { String(format: "%.2f", $0.time - (stopAt - 7.7)) }.joined(separator: " "))
     }
     var line = "\(ok ? "PASS" : "FAIL")  \(label): \(onsBefore) notes before the stop, \(onsAfter.count) after it"
     if !sounding.isEmpty { line += ", left sounding: \(sounding.sorted().map(String.init).joined(separator: " "))" }
@@ -1442,6 +1454,8 @@ case "peek":
   let g = ask(link, 0x10, reply: 0x11) ?? []
   let l = ask(link, 0x17, [10], reply: 0x18).map { unpack7(Array($0.dropFirst())) } ?? []
   print("routes \(rc), mode \(g.first.map(String.init) ?? "?"), looper \(l.prefix(13).map(String.init).joined(separator: " "))")
+  let st = ask(link, 0x13, reply: 0x14) ?? []
+  if g.count >= 9 && st.count >= 9 { print("clock source \(g[6]), set bpm \(Int(g[7]) | (Int(g[8]) << 7)), running bpm \(Int(st[6]) | (Int(st[7]) << 7)), clock status \(st[8])") }
   exit(0)
 case "loopstuck":
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }
@@ -1521,7 +1535,7 @@ case "getblock":
   // Reads one feature block the way Patchling does, for finding which request raises the stack depth.
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination), let type = args.dropFirst().first.flatMap({ UInt8($0) }) else { print("clock_check getblock TYPE"); exit(2) }
   let r = ask(link, 0x17, [type], reply: 0x18, timeout: 2.0)
-  print(r == nil ? "block \(type): no answer" : "block \(type): \(unpack7(Array(r!.dropFirst())).count) bytes")
+  print(r == nil ? "block \(type): no answer" : "block \(type): \(unpack7(Array(r!.dropFirst())).count) bytes: \(unpack7(Array(r!.dropFirst())).prefix(16).map(String.init).joined(separator: " "))")
   exit(0)
 case "fourarps":
   guard let (source, destination) = findEndpoints(matching: portName), let link = Link(source: source, destination: destination) else { print("no port"); exit(2) }

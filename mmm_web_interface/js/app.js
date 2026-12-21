@@ -1726,17 +1726,10 @@ function renderClockRow() {
 
 // A tempo set on the FoxWizard itself (tap tempo, a Free loop) shows here too. Only a change on the
 // device is taken, so a BPM typed here and not saved yet isn't overwritten.
-let lastDeviceBpm = null;
+// A tempo changed on the unit (Tap or the BPM keys) is live, like Live Ch: the clock line shows it, and the BPM box, the editor
+// and every save keep the tempo last set here. Nothing done on the unit marks Patchling unsaved or starts an autosave, so a power
+// cycle always brings back what Patchling saved.
 function updateClockReadout(status) {
-  if ((status.clockStatus === 1 || status.clockStatus === 4) && status.bpm) {
-    if (lastDeviceBpm !== null && status.bpm !== lastDeviceBpm && status.bpm !== state.global.bpm) {
-      state.global.bpm = status.bpm;
-      const input = clockRow.querySelector('[data-clock-field="bpm"]');
-      if (input && document.activeElement !== input) input.value = status.bpm;
-      markDirty();
-    }
-    lastDeviceBpm = status.bpm;
-  }
   clockReadout = { bpm: status.bpm, status: status.clockStatus, perf: status.perf };
   const el = document.getElementById('clockReadout');
   if (el) el.textContent = clockReadoutText();
