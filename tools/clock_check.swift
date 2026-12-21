@@ -765,7 +765,7 @@ func runLoopBend(_ link: Link) -> Bool {
   let sentCount = plan.count
   print("Played: \(sentCount) messages in \(String(format: "%.1f", plan.last!.0)) s, about \(Int(Double(sentCount) / plan.last!.0)) a second. Loop of 2 bars at 120 BPM (4 s)")
   var allGood = true
-  let recordOff = args.contains("--record-off") // Record CCs, Bend & Pressure off: only the notes should come back
+  let recordOff = args.contains("--record-off") // Record CC, Bend & Pressure off: only the notes should come back
   for recordInputs: UInt8 in [0, 1] {
     let block: [UInt8] = [2, 0, 0, recordInputs, 0, 0, 1, 15, 120, 0, 0, 0, recordOff ? 1 : 0] + [UInt8](repeating: 0, count: 35)
     _ = ask(link, 0x19, [10] + pack7(block), reply: 0x7E)

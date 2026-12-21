@@ -341,7 +341,7 @@ One loop, shared by the whole FoxWizard. The Looper needs something to activate 
 | Record Unrouted Notes | also records notes that no route matches. It only works when Record After Routes is off. When Record After Routes is on, the loop already records everything the FoxWizard sends, so this switch is grey. |
 | Auto Overdub | goes straight into overdub after the first take |
 | Hold Clears | on: hold clears, double press stops. Off: the other way round. |
-| Record CCs, Bend & Pressure | on (default): the loop records CCs, pitch bend and pressure with the notes, so knob moves and an MPE controller's glides and swells play back as played, each channel with its own notes. Values too close together to hear are left out, so a loop holds more. Off: notes only. |
+| Record CC, Bend & Pressure | on (default): the loop records CCs, pitch bend and pressure with the notes, so knob moves and an MPE controller's glides and swells play back as played, each channel with its own notes. Values too close together to hear are left out, so a loop holds more. Off: notes only. |
 | Restart on Clock Start | when the FoxWizard follows a clock and that clock sends a Start message, the loop plays again from its top. Off: the loop keeps playing and stays in time with the clock. See Loop Lock. |
 
 ### Loop Lock
