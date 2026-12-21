@@ -432,7 +432,7 @@ The slot count, the slot in use, the lights brightness and the front button bein
 
 Nothing is sent to the device until it's saved.
 
-Autosave saves only what you change in Patchling. A live change made on the unit, like a tempo tapped there, shows in Patchling but is never saved, so a power cycle brings back what Patchling last saved.
+Autosave saves only what you change in Patchling. A live change made on the unit, like a tempo tapped there, shows in Patchling but not auto-saved, so a power cycle brings back what Patchling last saved.
 
 With no FoxWizard connected, Patchling shows every port a FoxWizard could have, so you can build presets first. Once one is connected, Patchling hides the ports that FoxWizard does not have. The port settings stay in the preset.
 
