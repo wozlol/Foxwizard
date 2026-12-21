@@ -1026,7 +1026,15 @@ body.dragging-active { overflow: hidden; }
 .led-matrix .led-on { fill: #ff2d2d; filter: drop-shadow(0 0 2px rgba(255, 45, 45, 0.85)); }
 .led-matrix .led-off { fill: rgba(255, 70, 70, 0.09); }
 .bpm-status { margin: 6px 0 0; min-height: 1.2em; font-size: 0.72rem; font-weight: 600; color: #fecaca; }
-.bpm-face input[type="number"] { flex: 0 0 auto; width: 5.2em; }
+/* The saved BPM with its down and up buttons under it, in the same box style and chevron as the fields and drop-downs. */
+.bpm-set { flex: 0 0 auto; display: grid; grid-template-columns: 44px 44px; gap: 6px; }
+.bpm-set input[type="number"] { grid-column: 1 / -1; width: 100%; box-sizing: border-box; padding: 7px 4px; text-align: center; font-weight: 600; -moz-appearance: textfield; }
+.bpm-set input[type="number"]::-webkit-inner-spin-button, .bpm-set input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.bpm-step { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: var(--box); border: 1px solid var(--box-border); border-radius: var(--radius-sm); color: var(--text-dim); cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bpm-step svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.bpm-step:hover:not(:disabled) { border-color: rgba(148, 163, 184, 0.3); color: var(--text); }
+.bpm-step:active:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.bpm-step:disabled { opacity: 0.55; cursor: not-allowed; }
 .switch-red input:checked + .switch-track { background: var(--red); }
 .switch-yellow input:checked + .switch-track { background: #eab308; }
 .clock-send { margin-top: 10px; }

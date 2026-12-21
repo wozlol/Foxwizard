@@ -1907,7 +1907,11 @@ function renderClockRow() {
     <div class="settings-grid">
       <div class="mini-box">${miniBoxMain('BPM', `<div class="bpm-face">
           <div class="bpm-display" id="bpmDisplay">${bpmDisplayHtml()}</div>
-          <input type="number" min="20" max="300" value="${g.bpm}" data-clock-field="bpm" title="The BPM that is saved" ${master ? '' : 'disabled'}>
+          <div class="bpm-set">
+            <input type="number" min="20" max="300" value="${g.bpm}" data-clock-field="bpm" title="The BPM that is saved" ${master ? '' : 'disabled'}>
+            <button type="button" class="bpm-step" data-bpm-step="-1" aria-label="BPM Down" ${master ? '' : 'disabled'}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5"/></svg></button>
+            <button type="button" class="bpm-step" data-bpm-step="1" aria-label="BPM Up" ${master ? '' : 'disabled'}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5l3.5-3.5 3.5 3.5"/></svg></button>
+          </div>
         </div>`)}
         ${auto ? '<p class="note-hint">Used while no clock arrives. A clock that arrives sets it.</p>' : (master ? '' : '<p class="note-hint">Set by the clock it follows.</p>')}</div>
       <div class="mini-box">${miniBoxMain('Clock', `<select data-clock-field="clockSource">${clockSourceOptions(g)}</select>`)}
@@ -2165,6 +2169,35 @@ clockRow.addEventListener('change', (e) => {
   }
   if (CLOCK_STRUCTURAL.has(field)) renderClockRow();
   markDirty();
+});
+
+// The BPM up and down buttons: a press steps 1 at once, held it repeats, each step as if the number were typed in the box.
+let bpmRepeat = null;
+function bpmStep(btn) {
+  const input = btn.isConnected && btn.parentElement.querySelector('input[data-clock-field="bpm"]');
+  if (!input || input.disabled) return false;
+  const v = Math.min(300, Math.max(20, (parseInt(input.value, 10) || state.global.bpm) + Number(btn.dataset.bpmStep)));
+  if (String(v) === input.value) return false;
+  input.value = v;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+}
+function bpmStepStop() { clearTimeout(bpmRepeat); bpmRepeat = null; }
+clockRow.addEventListener('pointerdown', (e) => {
+  const btn = e.target.closest('[data-bpm-step]');
+  if (!btn || btn.disabled || e.button > 0) return;
+  e.preventDefault(); // no text selection or focus jump while held
+  bpmStepStop();
+  bpmStep(btn);
+  const again = (delay) => { bpmRepeat = setTimeout(() => { if (bpmStep(btn)) again(70); }, delay); };
+  again(400);
+});
+clockRow.addEventListener('pointerout', (e) => { if (e.target.closest('[data-bpm-step]')) bpmStepStop(); });
+document.addEventListener('pointerup', bpmStepStop);
+document.addEventListener('pointercancel', bpmStepStop);
+clockRow.addEventListener('click', (e) => { // Enter or Space on a focused button
+  const btn = e.target.closest('[data-bpm-step]');
+  if (btn && e.detail === 0) bpmStep(btn);
 });
 
 clockRow.addEventListener('click', async (e) => {
