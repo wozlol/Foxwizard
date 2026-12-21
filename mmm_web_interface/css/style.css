@@ -1020,6 +1020,12 @@ body.dragging-active { overflow: hidden; }
 /* The BPM box: the running tempo big on a red LED matrix with the clock's state small under it, the saved BPM to the side. The
    matrix is sized by width only and keeps its shape, so its dots stay square. */
 .bpm-face { display: flex; align-items: center; gap: 14px; }
+/* Tapping anywhere in the BPM box, away from the field and its buttons, taps a tempo. */
+.bpm-box-tap { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bpm-box-tap input { cursor: text; user-select: text; -webkit-user-select: text; }
+.bpm-tap-label { color: #fca5a5; }
+.bpm-box.bpm-tapped { animation: bpmTap 0.18s ease-out; }
+@keyframes bpmTap { from { border-color: rgba(239, 68, 68, 0.9); background: #2a1a2a; } to { border-color: var(--box-border); background: var(--box); } }
 .bpm-display { flex: 1 1 auto; min-width: 0; }
 .bpm-led { width: 100%; max-width: 150px; }
 .led-matrix { display: block; width: 100%; height: auto; }

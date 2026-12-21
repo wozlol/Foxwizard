@@ -1905,14 +1905,15 @@ function renderClockRow() {
       <h2 class="clock-row-heading">GLOBAL CLOCK</h2>
     </div>
     <div class="settings-grid">
-      <div class="mini-box">${miniBoxMain('BPM', `<div class="bpm-face">
+      <div class="mini-box bpm-box${master ? ' bpm-box-tap' : ''}"${master ? ' title="Tap or click anywhere in this box, away from the number field and its buttons, to tap a tempo"' : ''}>
+        <div class="mini-box-main"><p class="mini-box-label">BPM${master ? ' <span class="bpm-tap-label">(Tap)</span>' : ''}</p><div class="bpm-face">
           <div class="bpm-display" id="bpmDisplay">${bpmDisplayHtml()}</div>
           <div class="bpm-set">
             <input type="number" min="20" max="300" value="${g.bpm}" data-clock-field="bpm" title="The BPM that is saved" ${master ? '' : 'disabled'}>
             <button type="button" class="bpm-step" data-bpm-step="-1" aria-label="BPM Down" ${master ? '' : 'disabled'}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5"/></svg></button>
             <button type="button" class="bpm-step" data-bpm-step="1" aria-label="BPM Up" ${master ? '' : 'disabled'}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5l3.5-3.5 3.5 3.5"/></svg></button>
           </div>
-        </div>`)}
+        </div></div>
         ${auto ? '<p class="note-hint">Used while no clock arrives. A clock that arrives sets it.</p>' : (master ? '' : '<p class="note-hint">Set by the clock it follows.</p>')}</div>
       <div class="mini-box">${miniBoxMain('Clock', `<select data-clock-field="clockSource">${clockSourceOptions(g)}</select>`)}
         ${master
@@ -2195,6 +2196,47 @@ clockRow.addEventListener('pointerdown', (e) => {
 clockRow.addEventListener('pointerout', (e) => { if (e.target.closest('[data-bpm-step]')) bpmStepStop(); });
 document.addEventListener('pointerup', bpmStepStop);
 document.addEventListener('pointercancel', bpmStepStop);
+// Tap tempo in the BPM box, the unit's own way (tapTempo in FoxWizard_Main.ino): a tap under 200 ms after the last is a double
+// fire and is ignored, a gap over 2 s starts over, the tempo is the median of the last 8 intervals, and once 3 taps are in an
+// interval far off that median starts a new tempo. The tempo goes in the BPM field as if typed, so it marks Patchling unsaved
+// and autosave sends it. The box flashes on every tap at once, the first tap included.
+const PTAP_RESET_MS = 2000;
+const PTAP_MIN_MS = 200;
+const PTAP_HISTORY = 8;
+let ptapTimes = [];
+function ptapMedian() {
+  const iv = ptapTimes.slice(1).map((t, i) => t - ptapTimes[i]).sort((a, b) => a - b);
+  const n = iv.length;
+  return n % 2 ? iv[(n - 1) / 2] : (iv[n / 2 - 1] + iv[n / 2]) / 2;
+}
+function ptap(now) {
+  const last = ptapTimes[ptapTimes.length - 1];
+  if (ptapTimes.length && now - last < PTAP_MIN_MS) return null;
+  if (ptapTimes.length && now - last > PTAP_RESET_MS) ptapTimes = [];
+  if (ptapTimes.length >= 3) {
+    const interval = now - ptapTimes[ptapTimes.length - 1];
+    const med = ptapMedian();
+    if (interval * 10 < med * 6 || interval * 10 > med * 14) ptapTimes = [ptapTimes[ptapTimes.length - 1]];
+  }
+  if (ptapTimes.length === PTAP_HISTORY) ptapTimes.shift();
+  ptapTimes.push(now);
+  if (ptapTimes.length < 2) return null;
+  const med = ptapMedian();
+  return med > 0 ? Math.min(300, Math.max(20, Math.round(60000 / med))) : null;
+}
+clockRow.addEventListener('pointerdown', (e) => {
+  const box = e.target.closest('.bpm-box-tap');
+  if (!box || e.button > 0 || e.target.closest('input, button, select, a')) return;
+  box.classList.remove('bpm-tapped');
+  void box.offsetWidth; // restarts the flash
+  box.classList.add('bpm-tapped');
+  const bpm = ptap(e.timeStamp);
+  const input = box.querySelector('input[data-clock-field="bpm"]');
+  if (bpm === null || !input || input.disabled || String(bpm) === input.value) return;
+  input.value = bpm;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
 clockRow.addEventListener('click', (e) => { // Enter or Space on a focused button
   const btn = e.target.closest('[data-bpm-step]');
   if (btn && e.detail === 0) bpmStep(btn);
