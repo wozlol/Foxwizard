@@ -162,7 +162,7 @@ Shown while something uses the clock (Arp, Echo, Stutter, Looper, ramps, Tap Tem
 
 | Setting | Options |
 |---|---|
-| BPM | 20-300, while the FoxWizard is master. The big red number is the tempo running now, with the clock's state under it. Set the saved BPM in the field beside it or with its down and up buttons, or tap or click anywhere else in the BPM box to tap a tempo into the field. A tempo changed on the unit with Tap Tempo shows in the red number and lasts until power off. Only a BPM set in Patchling is saved, so a power cycle brings back your saved tempo. |
+| BPM | 20-300, while the FoxWizard is master. The big red number is the tempo running now. Tap or click the BPM box to tap a tempo. |
 | Clock | FoxWizard is master, Auto (the default), or Follow a port. Following a port ignores clock from every other port. |
 | Send Clock to every port | master, and Auto while it uses its own clock |
 | Time Signature | 1-16 beats over 2, 4, 8 or 16 |
@@ -431,6 +431,8 @@ The slot count, the slot in use, the lights brightness and the front button bein
 4. Click **Save to Device** to write everything and commit it to flash, or turn on **Autosave**.
 
 Nothing is sent to the device until it's saved.
+
+Autosave saves only what you change in Patchling. A live change made on the unit, like a tempo tapped there, shows in Patchling but is never saved, so a power cycle brings back what Patchling last saved.
 
 With no FoxWizard connected, Patchling shows every port a FoxWizard could have, so you can build presets first. Once one is connected, Patchling hides the ports that FoxWizard does not have. The port settings stay in the preset.
 
