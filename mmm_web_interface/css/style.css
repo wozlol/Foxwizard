@@ -1088,7 +1088,7 @@ body.dragging-active { overflow: hidden; }
   .scale-piano, .scale-guitar { height: auto; width: 100%; }
 }
 .scale-row-idle .scale-row-heading { color: rgba(253, 224, 71, 0.55); }
-.scale-layout { display: flex; align-items: center; gap: 8px; }
+.scale-layout { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .scale-layout label { font-size: 0.78rem; color: var(--text-dim); }
 
 /* Looper row: green, same card style as Scale and the global clock. Always shown. */
