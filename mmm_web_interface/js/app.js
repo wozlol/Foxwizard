@@ -3346,11 +3346,11 @@ function toggleRowsHtml(route, index) {
   if (looperMapped()) rows.push([false, `<div class="field-row">
               ${switchHtml(index, 'looperEnabled', route.looperEnabled !== false, 'Looper', 'switch-green')}
             </div>`]);
-  rows.push([!!route.monoRetrig, `<div class="field-row">
+  rows.push([!!route.monoRetrig, `<div class="${featureRowClass(!!route.monoRetrig)}">
               ${switchHtml(index, 'monoRetrig', !!route.monoRetrig, 'Mono Retrig')}
               ${route.monoRetrig ? '<p class="note-hint">Poly to Mono. Helps samplers play more like analog CV synths. Lifting a key recalls the next still-held key.</p>' : ''}
             </div>`]);
-  rows.push([!!route.roundRobin, `<div class="field-row">
+  rows.push([!!route.roundRobin, `<div class="${featureRowClass(!!route.roundRobin)}">
               <div class="round-robin-row">
                 ${switchHtml(index, 'roundRobin', !!route.roundRobin, 'Round Robin')}
                 ${route.roundRobin ? switchHtml(index, 'roundRobinRandom', !!route.roundRobinRandom, 'Rand', 'cc-map-row-indent') : ''}
