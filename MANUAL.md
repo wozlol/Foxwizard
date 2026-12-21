@@ -472,7 +472,20 @@ The test checks the MIDI signal. Ground integrity is not tested. While the box i
 
 ## Factory Reset
 
-Patchling's small Factory Reset button, at the bottom of the page while connected, asks once and then resets Mode, button action, brightness, features, all routes and all presets to factory defaults, and writes that to flash. On a Hella it also forgets every Bluetooth device, turns Bluetooth on and sets the left USB port to Host, so it is back to how it came. Holding the button while plugging in does nothing.
+Patchling's Factory Reset button, at the bottom of the page while connected, asks once and then resets Mode, button action, brightness, features, all routes and all presets to factory defaults, and writes that to flash. On a Hella it also forgets every Bluetooth device, turns Bluetooth on and sets the left USB port to Host, so it is back to how it came. Holding the button while plugging in does nothing.
+
+## Diagnostics
+
+The Diagnostics button, at the bottom of the page, opens a purple box under the routes. Close it the same way. It runs only while open and changes nothing on the FoxWizard.
+
+| Part | What It Shows |
+|---|---|
+| Unit | Patchling, firmware and side versions, browser, connection, and how busy the FoxWizard has been since Patchling opened, with its memory and its last restart. |
+| Log | Every message Patchling has shown since it opened, errors and warnings included, with the time. A message that repeats shows once with a count. |
+| Copy All | Puts the versions, the Unit list and the log on the clipboard, with the time it was copied, to paste into an email for help. |
+| Clear | Empties the log and starts the Unit counts over. |
+
+Drag the bottom right corner of either box to make it taller.
 
 ## Firmware Update
 
