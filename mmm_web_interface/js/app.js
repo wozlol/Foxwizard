@@ -2675,7 +2675,7 @@ function renderRouteCard(route, index, animateStaple) {
 
   const headerCenter = collapsed
     ? `<div class="route-collapsed-info" data-route-index="${index}" data-action="expand" title="Click to expand">
-        <span class="route-collapsed-name">${(route.name || `Route ${index + 1}`).replace(/</g, '&lt;')}</span>
+        <span class="route-collapsed-title"><span class="route-collapsed-name">${(route.name || `Route ${index + 1}`).replace(/</g, '&lt;')}</span>${toggleRowsHtml(route, index).pills.map((p) => `<span class="route-feature-pill">${p}</span>`).join('')}</span>
         <span class="route-collapsed-summary">${routeSummary(route)}</span>
       </div>`
     : `<input class="route-title-input" type="text" maxlength="${ROUTE_NAME_MAX_LEN}" placeholder="Route ${index + 1}" value="${route.name.replace(/"/g, '&quot;')}" data-route-index="${index}" data-field="name">`;
@@ -3376,7 +3376,9 @@ function toggleRowsHtml(route, index) {
     for (const html of sections) rows.push([html.trimStart().startsWith(`<div class="${featureRowClass(true)}"`), html]);
   }
   // Off ones stay in the output column. On ones open below both columns and pile up on both sides.
-  return { off: rows.filter(r => !r[0]).map(r => r[1]).join(''), on: rows.filter(r => r[0]).map(r => r[1]).join('') };
+  // pills: each on one's switch label, shown after the name of a collapsed route.
+  const pills = rows.filter(r => r[0]).map(r => (r[1].match(/class="switch-label">([^<]*)</) || [])[1]).filter(Boolean);
+  return { off: rows.filter(r => !r[0]).map(r => r[1]).join(''), on: rows.filter(r => r[0]).map(r => r[1]).join(''), pills };
 }
 function featureRowClass(on) {
   return on ? 'field-row field-row-wide feature-open' : 'field-row';

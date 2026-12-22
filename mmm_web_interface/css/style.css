@@ -758,6 +758,17 @@ button.connection-pill.connecting { cursor: default; transform: none; }
   font-size: 0.9rem;
   color: var(--text);
 }
+.route-collapsed-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.route-feature-pill {
+  font-size: 0.68rem;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--box);
+  border: 1px solid var(--box-border);
+  color: var(--text);
+  white-space: nowrap;
+}
 .route-collapsed-summary {
   font-size: 0.74rem;
   color: var(--text-dim);
