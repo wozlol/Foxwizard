@@ -1151,7 +1151,7 @@ async function refreshBle() {
     bleInfo = info;
     if (blePresent !== before) {
       changed = true;
-      toast(blePresent ? 'Bluetooth connected' : 'Bluetooth disconnected', blePresent ? 'success' : 'error');
+      toast(blePresent ? 'Bluetooth side started' : 'Bluetooth side not responding', blePresent ? 'info' : 'error');
     }
     if (info.boardCheck && !hadBoardCheck) toast("Bluetooth did not start properly, its light blinks red. It needs to be flashed again.", 'error');
     renderBluetoothRow();
@@ -1330,7 +1330,7 @@ async function refreshSidecarStatus() {
     renderRoutes();
     renderClockRow();
     renderConnectionPill();
-    if (sidecarChanged) toast(sidecarPresent ? 'USB Host side connected' : 'USB Host side disconnected', sidecarPresent ? 'success' : 'error');
+    if (sidecarChanged) toast(sidecarPresent ? 'USB Host side started' : 'USB Host side not responding', sidecarPresent ? 'info' : 'error');
   } else if (portsChanged) {
     updatePortChipsLive();
   }
