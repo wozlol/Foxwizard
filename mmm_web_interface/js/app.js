@@ -4,7 +4,7 @@ import { serializePreset, parsePreset, downloadPreset, readPresetFile, channelsT
 import { imageToPreset, presetToImage } from './slotImage.js';
 import { makeZip, readZip } from './zip.js';
 import { attachDragReorder } from './dragReorder.js';
-import { parseHostReport, hostReportSummary, hostReportText } from './hostReport.js';
+import { parseHostReport, hostReportText } from './hostReport.js';
 import { setupTester } from './tester.js';
 
 // ============================================================================================
@@ -1319,22 +1319,9 @@ async function refreshSidecarStatus() {
   const bleChanged = await refreshBle();
   if (status.sidecar) {
     if (hostRestartCount !== null && status.restartCount > hostRestartCount) {
-      // USB driver resets (data sequence 3, device change 4) recover on their own: a brief yellow note.
-      // Every other reason stays up in red until clicked.
-      // The report arrives over the next second or two, after the restart itself.
-      const time = new Date().toLocaleTimeString();
-      setTimeout(async () => {
-        const report = await fetchHostReport();
-        const summary = hostReportSummary(report);
-        const more = summary ? ` ${summary} Click the Connected badge for the full report.` : '';
-        if (status.restartReason === 3 || status.restartReason === 4) {
-          toast(`${restartMessage(status)}.${more}`, 'warn');
-        } else {
-          // Copy takes the whole report, with the versions, so a paste says everything.
-          const headline = `${time} ${restartMessage(status)}.\n${versionLine()}`;
-          toast(`${time} ${restartMessage(status)}.${more}`, 'error', true, report ? hostReportText(report, headline) : headline);
-        }
-      }, 2500);
+      // A recovery restart is the USB Host side doing its job after a USB change: a brief yellow note that
+      // goes away by itself. The full report stays one click away on the Connected badge, with Copy.
+      setTimeout(() => toast('USB Host side recovered after a USB change. This is normal, all working. Details: click Connected.', 'warn'), 2500);
     }
     hostRestartCount = status.restartCount;
   }
