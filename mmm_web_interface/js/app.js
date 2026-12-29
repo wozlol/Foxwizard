@@ -425,7 +425,7 @@ function toast(message, kind, sticky, copyWith) {
   if (!sticky) {
     el.textContent = message;
     toastStack.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    setTimeout(() => el.remove(), 5000); // 5 s, the usual default for a message with nothing to click
     return;
   }
   const text = document.createElement('div');
@@ -1321,7 +1321,7 @@ async function refreshSidecarStatus() {
     if (hostRestartCount !== null && status.restartCount > hostRestartCount) {
       // A recovery restart is the USB Host side doing its job after a USB change: a brief yellow note that
       // goes away by itself. The full report stays one click away on the Connected badge, with Copy.
-      setTimeout(() => toast('USB Host side recovered after a USB change. This is normal, all working. Details: click Connected.', 'warn'), 2500);
+      setTimeout(() => toast('Normal, all working. The USB Host side restarted after a USB change.', 'warn'), 2500);
     }
     hostRestartCount = status.restartCount;
   }
