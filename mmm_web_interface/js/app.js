@@ -1319,9 +1319,9 @@ async function refreshSidecarStatus() {
   const bleChanged = await refreshBle();
   if (status.sidecar) {
     if (hostRestartCount !== null && status.restartCount > hostRestartCount) {
-      // A recovery restart is the USB Host side doing its job after a USB change: a brief yellow note that
+      // A recovery restart is the USB Host side doing its job after a USB change: a brief info note that
       // goes away by itself. The full report stays one click away on the Connected badge, with Copy.
-      setTimeout(() => toast('Normal, all working. The USB Host side restarted after a USB change.', 'warn'), 2500);
+      setTimeout(() => toast('USB Host side reconnected', 'info'), 2500);
     }
     hostRestartCount = status.restartCount;
   }
