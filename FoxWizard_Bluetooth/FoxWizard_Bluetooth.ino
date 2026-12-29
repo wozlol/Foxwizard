@@ -59,7 +59,7 @@
     flashes from the press, then at 1.5 s the radio goes on with a white fade-in to solid white. Both: 1.5 s after that a fast red blink with every 4th brighter, the
     one at 10 s is the forget and fades out red.
   - purple, pulsing slowly: force peripheral (CME style only), waiting for a phone or computer
-  - purple, blinking fast: nothing heard from the main brain for over a second
+  - purple, blinking fast: nothing heard from the main brain for over a second, or the main brain hasn't heard this module (no ALLOW for 2.5 s)
   - red, blinking slowly: the Tools settings are wrong, see the serial monitor
 */
 
@@ -107,6 +107,7 @@ constexpr uint32_t HOLD_SWITCH_OFF_MS = 3 * CUE_FLASH_MS;         // and here wh
 constexpr uint32_t COUNTDOWN_BLINK_MS = 250;
 constexpr uint32_t DOUBLE_PRESS_MS = 500;
 constexpr uint32_t LINK_SILENT_MS = 1000;
+constexpr uint32_t MAIN_HEARS_MS = 2500; // no ALLOW this long: the main brain doesn't hear this module, blink purple
 constexpr uint8_t STATUS_RGB_LEVEL = 40;     // light brightness ceiling, 0 to 255, before the brightness knob
 constexpr uint8_t STATUS_FLOOR = 6;          // button feedback and errors stay visible with the knob at 0
 constexpr uint32_t FADE_IN_MS = 1000;
@@ -226,6 +227,7 @@ uint32_t mainFlowMs = 0;
 bool pausingMain = false;
 uint32_t lastFlowSentMs = 0;
 uint32_t lastMainFrameMs = 0;
+uint32_t mainHearsUsMs = 0; // last ALLOW, which the main brain repeats every second only while it hears this module
 uint8_t ledBrightnessStep = 10;
 
 // What the main brain has told us
@@ -300,7 +302,7 @@ bool timerActive(uint32_t until) { return until != 0 && (int32_t)(until - millis
 bool sleepQuiet() { return sleepArmed && !timerActive(awakeUntilMs); } // the status tells the main brain to hold what it has
 void stayAwake() {
   if (!sleepArmed) return;
-  if (!timerActive(awakeUntilMs)) { statusDirty = true; lastMainFrameMs = millis(); } // the main brain talks again at once, no silence light
+  if (!timerActive(awakeUntilMs)) { statusDirty = true; lastMainFrameMs = millis(); mainHearsUsMs = lastMainFrameMs; } // the main brain talks again at once, no silence light
   awakeUntilMs = millis() + SLEEP_AFTER_ACTIVITY_MS;
 }
 bool learning() { return timerActive(learnUntilMs); }
@@ -509,7 +511,8 @@ void serviceLed() {
     showColor(LED_PURPLE, (uint8_t)((uint32_t)floorLevel * tri / 1000));
     return;
   }
-  if (!FW_BENCH && !sleepQuiet() && lastMainFrameMs != 0 && now - lastMainFrameMs > LINK_SILENT_MS) { showColor(LED_PURPLE, (now / 150) % 2 ? 0 : floorLevel); return; }
+  const bool mainDeaf = now > 3000 && (mainHearsUsMs == 0 || now - mainHearsUsMs > MAIN_HEARS_MS); // the main brain doesn't hear this module
+  if (!FW_BENCH && !sleepQuiet() && lastMainFrameMs != 0 && (now - lastMainFrameMs > LINK_SILENT_MS || mainDeaf)) { showColor(LED_PURPLE, (now / 150) % 2 ? 0 : floorLevel); return; }
   if (!FW_BENCH && lastMainFrameMs == 0 && now > 3000) { showColor(LED_PURPLE, (now / 150) % 2 ? 0 : floorLevel); return; }
 
   // Activity: fades up for a second while there is traffic, and down for half a second when it stops.
@@ -1056,7 +1059,7 @@ void handleControl(const uint8_t pkt[4]) {
     if (pkt[1] != BLE_CMD_ALLOW) stayAwake(); // ALLOW repeats every second, it is not a command
     switch (pkt[1]) {
       case BLE_CMD_LEARN: if (value) startLearning(); else stopLearning(); break;
-      case BLE_CMD_ALLOW: allowedHosts = value > MODULE_HANDLES ? MODULE_HANDLES : value; break;
+      case BLE_CMD_ALLOW: allowedHosts = value > MODULE_HANDLES ? MODULE_HANDLES : value; mainHearsUsMs = millis(); break;
       case BLE_CMD_USB_ROLE: { // saved, and the module restarts so the port starts as the other kind
         Preferences saved;
         saved.begin("fwbt", false);

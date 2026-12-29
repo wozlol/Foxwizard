@@ -7,6 +7,10 @@
 #error Tools -> Board must be "Waveshare RP2040 Zero" (the Raspberry Pi Pico/RP2040 board package by Earle Philhower).
 #endif
 
+#ifndef ARDUINO_WAVESHARE_RP2040_ZERO
+#error Tools -> Board must be "Waveshare RP2040 Zero". Another RP2040 board compiles but is set up for different hardware.
+#endif
+
 #ifndef USE_TINYUSB_HOST
 #error Tools -> USB Stack must be "Adafruit TinyUSB Host (native)".
 #endif

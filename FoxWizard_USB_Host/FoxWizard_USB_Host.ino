@@ -37,8 +37,9 @@
   - both also for the Bluetooth side's USB port, which the main brain passes on (CONTROL_USB_ACTIVITY), so every USB port shows here.
   - purple, instant, no fade: shown for two flashes right after a restart caused by a USB fault, see
     Recovery in ../HARDWARE.md. Nothing to show live, a fault reboots at once.
-  - purple, blinking fast: nothing heard from the main brain for over 1 second (link wiring, ground,
-    or the main brain isn't running current FoxWizard_Main firmware). The one deliberate exception to the
+  - purple, blinking fast: from power on until the link works both ways. Nothing heard from the main brain for over
+    1 second, or the main brain hasn't heard this module (no slot message for 1.5 s, which it repeats only while it
+    hears this module and the Bluetooth module). Link wiring, ground, or the main brain isn't running current FoxWizard_Main firmware. The one deliberate exception to the
     no-blink ethic, since it means there's nothing else to show.
 */
 
@@ -89,6 +90,7 @@ constexpr uint32_t STATUS_HOLD_MS = 12;        // a re-trigger inside this windo
 constexpr uint32_t STATUS_FAULT_FLASH_MS = 300;
 constexpr uint32_t STATUS_LINK_SILENT_MS = 1000; // no main brain heard from this long: blink purple
 constexpr uint32_t STATUS_LINK_BLINK_MS = 150;   // fast, on/off, no fade
+constexpr uint32_t STATUS_HEARD_MS = 1500;      // no slot message this long: the main brain doesn't hear this module, blink purple
 constexpr uint32_t USB_STALL_MS = 1000;   // a device that accepts nothing this long stops holding up the others
 constexpr uint32_t USB_WEDGE_MS = 3000;   // still nothing this long: the USB host is wedged, reboot to recover
 constexpr uint32_t WATCHDOG_MS = 2000;    // reboots if the loop ever stops running this long, a hot-plug hang included
@@ -179,6 +181,7 @@ struct StatusLed {
 StatusLed statusLed;
 uint8_t ledBrightnessStep = 10; // 0-10, from the main brain's brightness knob (CONTROL_BRIGHTNESS)
 uint32_t lastMainFrameMs = 0; // any frame heard from the main brain, link-down detection only
+uint32_t mainHearsUsMs = 0;   // last slot message, which the main brain repeats every 500 ms only while it hears this module
 
 uint32_t rgbColor(uint8_t r, uint8_t g, uint8_t b) { return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b; }
 
@@ -799,6 +802,7 @@ void pumpLinkIn() {
         updateLastMs = millis();
         updateFrame(pkt);
       } else if (type == CONTROL_SLOT_RESERVE) {
+        mainHearsUsMs = millis();
         const uint8_t before = reservedSlots;
         reservedSlots = data & 0x7F;
         reserveDirty = true;
@@ -1156,9 +1160,9 @@ void noteStatusActivity(uint8_t color) {
 void serviceStatusLed() {
   const uint32_t now = millis();
 
-  if (lastMainFrameMs == 0 || now - lastMainFrameMs > STATUS_LINK_SILENT_MS) {
+  if (lastMainFrameMs == 0 || now - lastMainFrameMs > STATUS_LINK_SILENT_MS || mainHearsUsMs == 0 || now - mainHearsUsMs > STATUS_HEARD_MS) {
     statusLed.color = STATUS_PURPLE;
-    writeStatusLevel(((now / STATUS_LINK_BLINK_MS) % 2) ? statusMaxLevel() : 0);
+    writeStatusLevel(((now / STATUS_LINK_BLINK_MS) % 2) ? 0 : statusMaxLevel()); // lit first, so a boot always shows a blink
     statusLed.phase = STATUS_OFF; // a clean slate for whenever the link comes back
     statusLed.currentLevel = 0;
     return;

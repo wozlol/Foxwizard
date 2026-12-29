@@ -66,6 +66,13 @@ if prev:
         # A server release is only a roll back point while its files are still there. Local files go up with this publish.
         if e["bin"] not in have and not os.path.exists(os.path.join("firmware", e["bin"])):
             sys.exit("The server does not have " + e["bin"] + ", the roll back point")
+    # A file this publish replaces under the same name takes its new size and MD5 in the roll back point too.
+    import hashlib
+    for e in entries:
+        path = os.path.join("firmware", e["bin"])
+        if os.path.exists(path):
+            data = open(path, "rb").read()
+            e["size"], e["md5"] = len(data), hashlib.md5(data).hexdigest()
     new["previous"] = prev
 json.dump(new, open("firmware/firmware.json.publish", "w"), indent=2)
 open("firmware/firmware.json.publish", "a").write("\n")

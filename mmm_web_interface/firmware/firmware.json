@@ -7,14 +7,14 @@
   "host": {
     "version": 13,
     "bin": "foxwizard-host-13.bin",
-    "size": 135100,
-    "md5": "7922b9caa6ff97806786fb369bf111cc"
+    "size": 135140,
+    "md5": "acfbed421f667a7a8309afcdf3d48fbf"
   },
   "bluetooth": {
     "version": 18,
     "bin": "foxwizard-bluetooth-18.bin",
-    "size": 734384,
-    "md5": "e808beb8ad93187c0748eeb12cd3e23c"
+    "size": 734432,
+    "md5": "b95681835c991b1f1d4ebaf88377d55c"
   },
   "previous": {
     "major": 2,
@@ -25,8 +25,8 @@
     "host": {
       "version": 13,
       "bin": "foxwizard-host-13.bin",
-      "size": 135100,
-      "md5": "7922b9caa6ff97806786fb369bf111cc"
+      "size": 135140,
+      "md5": "acfbed421f667a7a8309afcdf3d48fbf"
     },
     "bluetooth": {
       "version": 17,
