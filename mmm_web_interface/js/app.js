@@ -3399,7 +3399,9 @@ function renderRoutes() {
   renderScaleRow();
   renderLooperRow();
   emptyHint.hidden = state.routes.length !== 0;
+  const snaps = motionArmed() ? [...routesContainer.querySelectorAll('.route-card')].filter(motionOnScreen).map((el) => [el.dataset.routeIndex, motionBegin(el)]) : [];
   routesContainer.innerHTML = state.routes.map((r, i) => renderRouteCard(r, i)).join('');
+  for (const [i, snap] of snaps) motionEnd(snap, routesContainer.querySelector(`.route-card[data-route-index="${i}"]`));
 }
 
 // Toggling a single card's note/cc range doesn't shift anyone else's index or badge, so refresh
@@ -3407,7 +3409,97 @@ function renderRoutes() {
 function refreshRouteCard(index, animateStaple) {
   const el = routesContainer.querySelector(`.route-card[data-route-index="${index}"]`);
   if (!el) { renderRoutes(); return; }
+  const snap = motionBegin(el);
   el.outerHTML = renderRouteCard(state.routes[index], index, animateStaple);
+  motionEnd(snap, routesContainer.querySelector(`.route-card[data-route-index="${index}"]`));
+}
+
+// Motion for what a click changes. A block that appears swings out like a switchblade with a flash, and a feature
+// block also flashes the bottom edge of the screen. What has to make room slides over, what goes away folds up.
+// Only right after a click or a switch, so a re-render from the unit or a timer never measures or moves anything.
+const MOTION_MS = 200;
+const SWING_MS = 340;
+const MOTION_BLOCKS = '.field-row, .feature-open, .looper-cell, .mini-box, .note-hint, .notecc-row';
+let motionArmedUntil = 0;
+for (const type of ['click', 'change']) document.addEventListener(type, () => { motionArmedUntil = performance.now() + 400; }, true);
+function motionKey(el, counts) {
+  const ctrl = el.querySelector('input, select, button');
+  const attr = ctrl && [...ctrl.attributes].find((a) => /^data-[a-z-]*(field|action)$/.test(a.name));
+  const base = attr ? `${attr.name}=${attr.value}` : `${el.className}|${el.textContent.trim().slice(0, 40)}`;
+  counts[base] = (counts[base] || 0) + 1;
+  return `${base}#${counts[base]}`;
+}
+// A block inside another block is measured from that block, so it moves only by what changed inside it.
+function motionBlocks(root) {
+  const map = new Map(), counts = {}, top = root.getBoundingClientRect(), keys = new Map();
+  for (const el of root.querySelectorAll(MOTION_BLOCKS)) {
+    let outer = el.parentElement.closest(MOTION_BLOCKS);
+    if (outer && !root.contains(outer)) outer = null;
+    const o = outer ? outer.getBoundingClientRect() : top;
+    const r = el.getBoundingClientRect();
+    const key = (outer ? `${keys.get(outer)}>` : '') + motionKey(el, counts);
+    keys.set(el, key);
+    map.set(key, { el, outer: outer && keys.get(outer), x: r.left - o.left, y: r.top - o.top, ax: r.left - top.left, ay: r.top - top.top, w: r.width, h: r.height, open: el.classList.contains('feature-open') });
+  }
+  return map;
+}
+function motionArmed() {
+  return performance.now() <= motionArmedUntil && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function motionOnScreen(el) {
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < innerHeight;
+}
+function motionBegin(root) {
+  if (!root || !motionArmed()) return null;
+  return { height: root.getBoundingClientRect().height, blocks: motionBlocks(root) };
+}
+function motionEnd(snap, root) {
+  if (!snap || !root) return;
+  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  const height = root.getBoundingClientRect().height;
+  const now = motionBlocks(root);
+  let featureOpened = false;
+  if (Math.abs(height - snap.height) > 1) {
+    root.style.overflow = 'hidden';
+    root.animate([{ height: `${snap.height}px`, boxSizing: 'border-box' }, { height: `${height}px`, boxSizing: 'border-box' }], { duration: MOTION_MS, easing: ease })
+      .finished.then(() => { root.style.overflow = ''; }, () => { root.style.overflow = ''; });
+  }
+  const grew = height - snap.height > 1;
+  const swung = new Set();
+  for (const [key, b] of now) {
+    const was = snap.blocks.get(key);
+    if (!was || (b.open && !was.open)) { // new, or a feature block just opened
+      swung.add(key);
+      if (b.outer && swung.has(b.outer)) continue; // rides along with the block it is in
+      featureOpened ||= b.open;
+      // The room opens first, then the block swings out into it.
+      b.el.animate([
+        { transform: 'rotate(-12deg) scale(0.5, 0.1)', opacity: 0, filter: 'brightness(2.4)' },
+        { transform: 'rotate(1.5deg) scale(1.01, 1.04)', opacity: 1, filter: 'brightness(1.6)', offset: 0.6 },
+        { transform: 'none', opacity: 1, filter: 'brightness(1)' }
+      ], { duration: SWING_MS, delay: grew ? MOTION_MS * 0.6 : 0, fill: 'backwards', easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)' });
+      b.el.style.transformOrigin = 'top left';
+      continue;
+    }
+    const dx = was.x - b.x, dy = was.y - b.y;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) b.el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: MOTION_MS, easing: ease });
+  }
+  for (const [key, was] of snap.blocks) { // gone: a copy folds up where it was
+    if (now.has(key) || (was.outer && !now.has(was.outer))) continue;
+    const ghost = was.el.cloneNode(true);
+    Object.assign(ghost.style, { position: 'absolute', left: `${was.ax}px`, top: `${was.ay}px`, width: `${was.w}px`, height: `${was.h}px`, margin: '0', pointerEvents: 'none', transformOrigin: 'top left' });
+    if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+    root.appendChild(ghost);
+    ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.96, 0.1)', opacity: 0 }], { duration: MOTION_MS - 40, easing: ease, fill: 'forwards' })
+      .finished.then(() => ghost.remove(), () => ghost.remove());
+  }
+  if (featureOpened) edgeFlash(grew ? MOTION_MS * 0.6 : 0);
+}
+function edgeFlash(delay = 0) {
+  let el = document.getElementById('edgeFlash');
+  if (!el) { el = document.createElement('div'); el.id = 'edgeFlash'; document.body.appendChild(el); }
+  el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 450, delay, fill: 'backwards', easing: 'ease-out' });
 }
 
 // Structural changes (need a re-render): checkboxes that reveal/hide fields, staple toggle, delete
@@ -4486,6 +4578,14 @@ if (!runningStandalone) {
 loadBank();
 state.presets = offlinePresets();
 if (bank.xml[bank.active]) showBankSlot(bank.active); // the preset that was open when this page was last used
+// The rows above the routes get the same motion as a route card, see motionBegin.
+const motionWrap = (fn, el) => (...args) => { const snap = motionBegin(el); const r = fn(...args); motionEnd(snap, el); return r; };
+renderGlobalCard = motionWrap(renderGlobalCard, globalCard);
+renderClockRow = motionWrap(renderClockRow, clockRow);
+renderLooperRow = motionWrap(renderLooperRow, looperRow);
+renderScaleRow = motionWrap(renderScaleRow, scaleRow);
+renderBluetoothRow = motionWrap(renderBluetoothRow, bluetoothRow);
+
 renderGlobalCard();
 renderRoutes();
 setupTester(device);

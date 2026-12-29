@@ -1353,3 +1353,6 @@ body.dragging-active { overflow: hidden; }
   .tester-lights { gap: 10px; }
   .tester-light { width: 18px; height: 18px; }
 }
+
+/* A light along the bottom edge of the screen when a feature block opens, see edgeFlash in app.js. */
+#edgeFlash { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; pointer-events: none; opacity: 0; z-index: 1000; background: linear-gradient(90deg, transparent, var(--accent), #fff, var(--accent), transparent); box-shadow: 0 0 18px 4px var(--accent); }
