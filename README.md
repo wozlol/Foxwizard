@@ -77,6 +77,7 @@ Patchling updates all three in one click. The current files, for installing by h
 ## Links
 
 - Product page: https://woz.lol/foxwizard
+- FAQ: https://woz.lol/foxwizard-faq/
 - Configurator (FoxWizard Patchling): [`mmm_web_interface/`](mmm_web_interface/)
 - Full manual: [`MANUAL.md`](MANUAL.md)
 - SysEx protocol: [`SYSEX_PROTOCOL.md`](SYSEX_PROTOCOL.md)

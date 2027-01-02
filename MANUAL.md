@@ -1,5 +1,7 @@
 # FoxWizard Mini MIDI Multitool, User Manual
 
+Questions? See the [FoxWizard FAQ](https://woz.lol/foxwizard-faq/).
+
 ## Quick Start
 
 1. Plug the FoxWizard's USB-C Device port into your computer, phone or tablet.
